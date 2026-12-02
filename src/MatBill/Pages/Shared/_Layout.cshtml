@@ -14,7 +14,7 @@
     var themeLabel = L["Shell.Theme.Toggle", L["Common.Theme.System"].Value, L["Common.Theme.Light"].Value].Value;
 }
 <!DOCTYPE html>
-<html @ClientTexts.RootAttributes() data-app="matbill" data-sw="@(AppVersion.Current)-@(Sprite.Hash)" @Html.Raw(shell.RootAttributes)>
+<html @ClientTexts.RootAttributes() data-app="matbill" data-look="airy" data-sw="@(AppVersion.Current)-@(Sprite.Hash)" @Html.Raw(shell.RootAttributes)>
 <partial name="_Head" model="(shell, title)" />
 <body>
     <a class="mat-skip" href="#main">@L["Shell.SkipToContent"]</a>
