@@ -2,13 +2,14 @@ using System.ComponentModel.DataAnnotations;
 using MatBill.Data;
 using MatBill.Data.Entities;
 using MatBill.Services;
+using MatBill.UiKit;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace MatBill.Pages.Banking.Accounts;
 
 /// <summary>A bank account: name, IBAN, the bank; how its bookings come in (files or online) and what was imported.</summary>
-public sealed class EditModel(MbDbContext db, ActivityLogger log) : PageModelBase
+public sealed class EditModel(MbDbContext db, ActivityLogger log, NavCounts nav) : PageModelBase
 {
     public sealed class InputModel
     {
@@ -104,6 +105,8 @@ public sealed class EditModel(MbDbContext db, ActivityLogger log) : PageModelBas
         {
             db.BankAccount.Remove(account);
             await db.SaveChangesAsync();
+            // its open bookings leave the badge now, not when the cache runs out
+            nav.Invalidate();
             await log.LogAsync(L["Banking.Log.AccountDeleted"], nameof(BankAccount), account.Id, account.Name);
             Flash(L["Banking.AccountEdit.Deleted"]);
         }

@@ -79,7 +79,8 @@ public sealed class TestInvoiceService(MbDbContext db, NumberService numbers, Fi
 
         var ids = all.Select(i => i.Id).ToList();
         var mailed = (await db.MailDelivery.Where(m => m.InvoiceId != null && ids.Contains(m.InvoiceId.Value)).Select(m => m.InvoiceId!.Value).Distinct().ToListAsync(ct)).ToHashSet();
-        var banked = (await db.BankTransaction.Where(t => t.InvoiceId != null && ids.Contains(t.InvoiceId.Value)).Select(t => t.InvoiceId!.Value).Distinct().ToListAsync(ct)).ToHashSet();
+        // a booking on an account that was removed since is still a payment
+        var banked = (await db.BankTransaction.IgnoreQueryFilters().Where(t => t.InvoiceId != null && ids.Contains(t.InvoiceId.Value)).Select(t => t.InvoiceId!.Value).Distinct().ToListAsync(ct)).ToHashSet();
         var linked = (await db.ShareLink.Where(l => ids.Contains(l.InvoiceId)).Select(l => l.InvoiceId).Distinct().ToListAsync(ct)).ToHashSet();
         foreach (var i in all)
         {

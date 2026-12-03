@@ -132,24 +132,25 @@ public sealed class DemoData(MbDbContext db, ConfigStore config, NumberService n
 
         await ExpenseAsync("Hostingwerk GmbH", "Software und Abos", today.AddDays(-28), 23.80m, 19m, "HW-88213", "Server für Kundenprojekte");
         await ExpenseAsync("Bürowelt Mannheim", "Büro und Material", today.AddDays(-15), 89.95m, 19m, "BW-2026-1177", "Papier, Toner");
-        await ExpenseAsync("Telekom Deutschland GmbH", "Telefon und Internet", today.AddDays(-10), 59.95m, 19m, "TK-554210", "Internet Büro");
-        var review = await ExpenseAsync("Deutsche Bahn", "Reisen", today.AddDays(-4), 74.60m, 7m, null, "Fahrt zum Kunden");
+        await ExpenseAsync("Funknetz Musterland GmbH", "Telefon und Internet", today.AddDays(-10), 59.95m, 19m, "FN-554210", "Internet Büro");
+        var review = await ExpenseAsync("Musterbahn AG", "Reisen", today.AddDays(-4), 74.60m, 7m, null, "Fahrt zum Kunden");
         review.NeedsReview = true;
         await db.SaveChangesAsync(ct);
 
         // A bank account with the bookings of the last weeks: the payments of invoices and expenses are found by the matcher.
-        var account = new BankAccount { Name = "Geschäftskonto", BankName = "Musterbank", Iban = "DE12345678901234567890", Provider = BankProvider.File };
+        // Invented names and published test IBANs only: the sample data is what the screenshots show.
+        var account = new BankAccount { Name = "Geschäftskonto", BankName = "Musterbank", Iban = "DE02700202700010108669", Provider = BankProvider.File };
         db.BankAccount.Add(account);
         await db.SaveChangesAsync(ct);
         var lines = new List<StatementLine>
         {
-            new(paid.InvoiceDate.AddDays(12), null, paid.GrossTotal, "EUR", "Müller und Partner", "DE44500105175407324931", $"Rechnung {paid.Number} Danke", "DEMO-1"),
+            new(paid.InvoiceDate.AddDays(12), null, paid.GrossTotal, "EUR", "Müller und Partner", "DE02500105170137075030", $"Rechnung {paid.Number} Danke", "DEMO-1"),
             new(today.AddDays(-27), null, -23.80m, "EUR", "Hostingwerk GmbH", "DE02120300000000202051", "HW-88213 Server", "DEMO-2"),
             new(today.AddDays(-14), null, -89.95m, "EUR", "Bürowelt Mannheim", "DE02100100100006820101", "Rechnung BW-2026-1177", "DEMO-3"),
-            new(today.AddDays(-9), null, -59.95m, "EUR", "Telekom Deutschland GmbH", "DE89370400440532013000", "Kundennr 1234 Rechnung TK-554210", "DEMO-4"),
-            new(today.AddDays(-8), null, -1500m, "EUR", "Finanzamt Mannheim", "DE88600000000060001500", "USt-Voranmeldung", "DEMO-5"),
+            new(today.AddDays(-9), null, -59.95m, "EUR", "Funknetz Musterland GmbH", "DE02300209000106531065", "Kundennr 1234 Rechnung FN-554210", "DEMO-4"),
+            new(today.AddDays(-8), null, -1500m, "EUR", "Finanzamt Musterstadt", "DE02600501010002034304", "USt-Voranmeldung", "DEMO-5"),
             new(today.AddDays(-2), null, -12.49m, "EUR", "Café am Markt", null, "Kartenzahlung", "DEMO-6"),
-            new(today.AddDays(-1), null, 500m, "EUR", "Alex Schneider", "DE91100000000123456789", "Anzahlung", "DEMO-7"),
+            new(today.AddDays(-1), null, 500m, "EUR", "Alex Schneider", "DE02200505501015871393", "Anzahlung", "DEMO-7"),
         };
         await banking.ImportAsync(account, lines, "Beispieldaten", "beispiel.csv", new StatementInfo(account.Iban, 12873.40m, today), ct: ct);
         _ = overdue;
@@ -191,7 +192,7 @@ public sealed class DemoData(MbDbContext db, ConfigStore config, NumberService n
             c.Company.VatId = "DE123456789";
             c.Company.Register = "Amtsgericht München, HRB 123456";
             c.Company.BankName = "Musterbank";
-            c.Company.Iban = "DE12 3456 7890 1234 5678 90";
+            c.Company.Iban = "DE02 7002 0270 0010 1086 69";
             c.Company.Bic = "MUSTDEM1XXX";
             c.Company.AccentColor = "#1d4ed8";
             c.Company.LogoToken = logoToken ?? c.Company.LogoToken;

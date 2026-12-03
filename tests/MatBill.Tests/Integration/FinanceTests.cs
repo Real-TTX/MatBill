@@ -1,8 +1,11 @@
 using System.IO.Compression;
+using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using MatBill.Data;
 using MatBill.Data.Entities;
 using MatBill.Services;
+using MatBill.UiKit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using UglyToad.PdfPig;
@@ -212,6 +215,72 @@ public sealed class FinanceTests : IClassFixture<AppFixture>
             Assert.Equal(9.99m, created.GrossAmount);
             Assert.Equal(ExpenseStatus.Paid, created.Status);
         });
+    }
+
+    [DatabaseFact]
+    public async Task The_bookings_of_a_deleted_account_count_nowhere()
+    {
+        await _app.EnsureAdminAsync();
+        using var client = _app.NewClient();
+        await AppFixture.LoginAsync(client, "admin@example.com", "Start12345");
+        var (_, invoice, _) = await _app.CreateInvoiceWithPdfAsync("Altkonto", 100m);
+        var goneId = await _app.WithScopeAsync(async sp =>
+        {
+            var db = sp.GetRequiredService<MbDbContext>();
+            var kept = new BankAccount { Name = "Bleibt " + Guid.NewGuid().ToString("N")[..6] };
+            var gone = new BankAccount { Name = "Geht " + Guid.NewGuid().ToString("N")[..6] };
+            db.BankAccount.AddRange(kept, gone);
+            await db.SaveChangesAsync();
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            BankTransaction Booking(BankAccount account, decimal amount, string purpose, MatchState state = MatchState.Open)
+                => new() { BankAccountId = account.Id, BookingDate = today, Amount = amount, CounterpartyName = "Kunde Altkonto", Purpose = purpose, State = state, ImportKey = "test:" + Guid.NewGuid().ToString("N") };
+            db.BankTransaction.AddRange(
+                Booking(kept, 5m, "Bleibt offen"),
+                Booking(gone, invoice.GrossTotal, $"Rechnung {invoice.Number}"),
+                Booking(gone, -12m, "Kontoführung"),
+                Booking(gone, -1m, "Umbuchung", MatchState.Ignored));
+            await db.SaveChangesAsync();
+            sp.GetRequiredService<NavCounts>().Invalidate();
+            return gone.Id;
+        });
+
+        var before = await CountersAsync(client);
+        var url = $"/Banking/Accounts/Edit?id={goneId}";
+        var deleted = await AppFixture.PostFormAsync(client, url, new Dictionary<string, string>(), url + "&handler=Delete");
+        Assert.Equal(HttpStatusCode.Redirect, deleted.StatusCode);
+        var after = await CountersAsync(client);
+
+        // the list's "N Umsätze" loses all three, every count of open bookings the two open ones; the badge at once, not after its minute in the cache
+        Assert.Equal(before.Listed - 3, after.Listed);
+        Assert.Equal(before.ToMatch - 2, after.ToMatch);
+        Assert.Equal(before.Dashboard - 2, after.Dashboard);
+        Assert.Equal(before.Badge - 2, after.Badge);
+
+        // the matcher does not take them either: the invoice the booking names stays open, and the bookings are still in the table
+        await _app.WithScopeAsync(async sp =>
+        {
+            await sp.GetRequiredService<MatchingService>().AutoMatchAsync();
+            var db = sp.GetRequiredService<MbDbContext>();
+            Assert.Equal(InvoiceStatus.Open, (await db.Invoice.AsNoTracking().FirstAsync(i => i.Id == invoice.Id)).Status);
+            Assert.Equal(3, await db.BankTransaction.IgnoreQueryFilters().CountAsync(t => t.BankAccountId == goneId));
+        });
+    }
+
+    /// <summary>The bookings in the toolbar of the banking list, the open ones on its button, on the dashboard and in the menu badge.</summary>
+    private async Task<(int Listed, int ToMatch, int Dashboard, int Badge)> CountersAsync(HttpClient client)
+    {
+        static int Number(string text, string pattern)
+        {
+            var match = Regex.Match(text, pattern);
+            Assert.True(match.Success, "Not on the page: " + pattern);
+            return int.Parse(match.Groups[1].Value.Replace(".", "", StringComparison.Ordinal), System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        var banking = await AppFixture.TextAsync(client, "/Banking");
+        var dashboard = await AppFixture.TextAsync(client, "/");
+        var badge = await _app.WithScopeAsync(async sp => (await sp.GetRequiredService<NavCounts>().GetAsync()).OpenBookings);
+        return (Number(banking, @"mat-toolbar__info[^>]*>([\d.]+) Umsätze"), Number(banking, @"Automatisch zuordnen \(([\d.]+) offen\)"),
+            Number(dashboard, @"([\d.]+) Kontoumsätze ohne Zuordnung"), badge);
     }
 
     private Task<BankImport> ImportAsync(long accountId, string csv) => _app.WithScopeAsync(async sp =>
