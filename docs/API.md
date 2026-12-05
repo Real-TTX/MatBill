@@ -4,6 +4,8 @@ Other programs of the owner ask MatBill for invoices (the first: Matmon.Cloud, w
 where invoices live and where their numbers are given; the finished invoice is the usual ZUGFeRD PDF / XRechnung. There is no standard for
 *requesting* an invoice, so this is MatBill's own small API.
 
+Apps that open MatBill as their library (ThixBill) use the **app API** `/api/app/v1` with the same keys: [APP-API.md](APP-API.md).
+
 ## Clients and keys
 
 *Einstellungen › API* (administrators): a **client** per program, with
@@ -14,6 +16,7 @@ where invoices live and where their numbers are given; the finished invoice is t
   stay and keep their origin; a new key switches it on again). The page shows when and from where it was used last;
 - **rights**: *Darf Rechnungen anfordern*, *Darf Stand und Dokumente abrufen*, and **Darf direkt ausstellen** (off by default: every request becomes a
   **draft** that somebody checks and issues in MatBill);
+  separately **Darf wie ein Programm alles lesen und ändern (ThixBill)** for the app API ([APP-API.md](APP-API.md));
 - an **own number range** (optional): a pattern such as `RE-MAT-{YYYY}-{NNNN}` with its own counter (range `invoice:client:<id>`) and the next counter,
   with a live preview. The same placeholders and the same restart as every range: with `{YYYY}` the counter starts at 1 every year, with `{MM}` every
   month. Empty: the client's invoices take the normal invoice numbers. The pattern must differ from the normal one and from every other client's.

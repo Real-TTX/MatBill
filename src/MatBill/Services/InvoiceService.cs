@@ -351,6 +351,26 @@ public sealed class InvoiceService(MbDbContext db, ConfigStore config, NumberSer
         await activity.LogAsync(Text.T("Billing.Activity.PaymentUndone"), nameof(Invoice), invoice.Id, invoice.Number);
     }
 
+    /// <summary>Notes that an issued invoice was sent another way (by hand, from another program); a sending by mail notes it by itself.</summary>
+    public async Task MarkSentAsync(Invoice invoice, CancellationToken ct = default)
+    {
+        if (invoice.IsDraft)
+        {
+            throw new InvoiceException(Text.T("Billing.Document.IssueFirstToSend"));
+        }
+
+        invoice.SentDate = clock.GetUtcNow().UtcDateTime;
+        if (invoice.SendState is SendState.None or SendState.Failed)
+        {
+            invoice.SendState = SendState.Sent;
+            invoice.SendError = null;
+            invoice.NextSendDate = null;
+        }
+
+        await db.SaveChangesAsync(ct);
+        await activity.LogAsync(Text.T("Billing.Activity.MarkedSent"), nameof(Invoice), invoice.Id, invoice.Number);
+    }
+
     /// <summary>
     /// Cancels an issued invoice the way the tax office wants it: the invoice itself stays as it was, a cancellation invoice ("Stornorechnung") is written with
     /// its own number from the same range, the same positions with negative quantities and a reference to the cancelled one. Both are issued in one transaction.

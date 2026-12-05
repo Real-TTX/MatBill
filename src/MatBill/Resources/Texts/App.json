@@ -1,0 +1,8 @@
+{
+  "App.Activity.InvoiceDraftSaved": { "en": "Invoice draft saved", "de": "Rechnungsentwurf gespeichert" },
+  "App.Activity.QuoteDraftSaved": { "en": "Quote draft saved", "de": "Angebotsentwurf gespeichert" },
+  "App.Activity.DraftDeleted": { "en": "Draft deleted", "de": "Entwurf gelöscht" },
+  "App.Activity.SeriesSaved": { "en": "Series saved", "de": "Serie gespeichert" },
+  "App.Activity.SeriesDeleted": { "en": "Series deleted", "de": "Serie gelöscht" },
+  "App.Activity.ReceiptAdded": { "en": "Receipt added", "de": "Beleg hinzugefügt" }
+}

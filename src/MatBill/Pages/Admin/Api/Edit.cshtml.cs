@@ -28,6 +28,8 @@ public sealed class EditModel(MbDbContext db, ApiClientService clients, NumberSe
 
         public bool CanIssue { get; set; }
 
+        public bool CanUseApp { get; set; }
+
         public string? NumberPattern { get; set; }
 
         [Range(1, 999_999_999, ErrorMessage = "Admin.Invoicing.Next.Range")]
@@ -71,7 +73,7 @@ public sealed class EditModel(MbDbContext db, ApiClientService clients, NumberSe
 
         if (Client is { } c)
         {
-            Input = new InputModel { Name = c.Name, CanCreate = c.CanCreate, CanRead = c.CanRead, CanIssue = c.CanIssue, NumberPattern = c.NumberPattern };
+            Input = new InputModel { Name = c.Name, CanCreate = c.CanCreate, CanRead = c.CanRead, CanIssue = c.CanIssue, CanUseApp = c.CanUseApp, NumberPattern = c.NumberPattern };
             Input.Next = c.NumberPattern is { Length: > 0 } p ? await numbers.NextCounterAsync(NumberService.ClientRange(c.Id), p, Today) : 1;
         }
 
@@ -107,7 +109,7 @@ public sealed class EditModel(MbDbContext db, ApiClientService clients, NumberSe
         ApiClient client;
         if (Client is null)
         {
-            (client, var key) = await clients.CreateAsync(Input.Name, Input.CanCreate, Input.CanRead, Input.CanIssue, pattern);
+            (client, var key) = await clients.CreateAsync(Input.Name, Input.CanCreate, Input.CanRead, Input.CanIssue, pattern, Input.CanUseApp);
             TempData["ApiKey"] = key;
             await log.LogAsync(L["Api.Log.Created"], nameof(ApiClient), client.Id, client.Name);
             Flash(L["Api.Created"]);
@@ -119,6 +121,7 @@ public sealed class EditModel(MbDbContext db, ApiClientService clients, NumberSe
             client.CanCreate = Input.CanCreate;
             client.CanRead = Input.CanRead;
             client.CanIssue = Input.CanIssue;
+            client.CanUseApp = Input.CanUseApp;
             client.NumberPattern = pattern;
             await db.SaveChangesAsync();
             await log.LogAsync(L["Api.Log.Changed"], nameof(ApiClient), client.Id, client.Name);

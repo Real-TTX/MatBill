@@ -9,6 +9,9 @@ public class DeletedDocument : AuditedEntity
 {
     public InvoiceKind Kind { get; set; } = InvoiceKind.Invoice;
 
+    /// <summary>The app id the invoice had: the change feed of the app API names it as deleted.</summary>
+    public Guid? AppId { get; set; }
+
     public string Number { get; set; } = "";
 
     public DateOnly DocumentDate { get; set; }

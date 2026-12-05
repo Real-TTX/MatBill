@@ -11,8 +11,11 @@ public enum QuoteStatus
 }
 
 /// <summary>An offer to a customer. Written in the same editor as an invoice; an accepted quote becomes an invoice draft with its positions.</summary>
-public class Quote : AuditedEntity, ISoftDeletable
+public class Quote : AuditedEntity, ISoftDeletable, IAppRecord
 {
+    /// <summary>The id an app knows this record by (<see cref="IAppRecord"/>).</summary>
+    public Guid AppId { get; set; } = Guid.NewGuid();
+
     public string? Number { get; set; }
 
     public QuoteStatus Status { get; set; } = QuoteStatus.Draft;
@@ -97,8 +100,11 @@ public enum ExpenseStatus
 /// A receipt of money spent: who, when, what for, how much (net, tax, gross), the receipt itself as a file. <see cref="Number"/> is the own receipt number
 /// (a range like the invoices), so that every receipt can be found in the export for the tax office.
 /// </summary>
-public class Expense : AuditedEntity, ISoftDeletable
+public class Expense : AuditedEntity, ISoftDeletable, IAppRecord
 {
+    /// <summary>The id an app knows this record by (<see cref="IAppRecord"/>).</summary>
+    public Guid AppId { get; set; } = Guid.NewGuid();
+
     public string Number { get; set; } = "";
 
     public DateOnly ExpenseDate { get; set; }

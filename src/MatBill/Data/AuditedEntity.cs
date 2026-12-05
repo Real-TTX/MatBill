@@ -30,3 +30,13 @@ public interface ISoftDeletable
 {
     UpdateState UpdateState { get; set; }
 }
+
+/// <summary>
+/// A record that an app (ThixBill, through <c>/api/app/v1</c>) knows by a GUID of its own: unique, made for every row (the column defaults to
+/// <c>gen_random_uuid()</c>), and chosen by the app for a record it made offline (a PUT of an unknown id creates the record with that id).
+/// Its revision is the ticks of <see cref="AuditedEntity.UpdateDate"/>, which <see cref="MbDbContext"/> keeps strictly growing.
+/// </summary>
+public interface IAppRecord
+{
+    Guid AppId { get; set; }
+}
