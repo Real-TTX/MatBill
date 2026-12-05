@@ -74,5 +74,9 @@
   "Billing.Activity.InvoiceSendFailed": { "en": "Sending failed", "de": "Versand fehlgeschlagen" },
   "Billing.Activity.QuoteSent": { "en": "Quote sent", "de": "Angebot versendet" },
   "Billing.Activity.QuoteSendFailed": { "en": "Sending the quote failed", "de": "Versand des Angebots fehlgeschlagen" },
-  "Billing.Activity.SentTo": { "en": "{0} to {1}", "de": "{0} an {1}" }
+  "Billing.Activity.SentTo": { "en": "{0} to {1}", "de": "{0} an {1}" },
+  "Billing.Activity.QuoteReopened": { "en": "Answer to the quote taken back", "de": "Antwort auf das Angebot zurückgenommen" },
+  "Billing.Activity.MarkedSent": { "en": "Marked as sent", "de": "Als versendet vermerkt" },
+  "Billing.Quote.OnlyAnsweredCanReopen": { "en": "Only an accepted or declined quote can be open again.", "de": "Nur ein angenommenes oder abgelehntes Angebot kann wieder offen sein." },
+  "Billing.Document.IssueFirstToSend": { "en": "Issue it first: a draft is not sent.", "de": "Stelle es zuerst aus: Ein Entwurf wird nicht versendet." }
 }

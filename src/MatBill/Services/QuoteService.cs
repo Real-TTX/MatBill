@@ -165,6 +165,33 @@ public sealed class QuoteService(MbDbContext db, ConfigStore config, NumberServi
         await activity.LogAsync(accepted ? Text.T("Billing.Activity.QuoteAccepted") : Text.T("Billing.Activity.QuoteDeclined"), nameof(Quote), quote.Id, quote.Number);
     }
 
+    /// <summary>Takes the answer back: an accepted or declined quote is open again.</summary>
+    public async Task ReopenAsync(Quote quote, CancellationToken ct = default)
+    {
+        if (quote.Status is not (QuoteStatus.Accepted or QuoteStatus.Declined))
+        {
+            throw new InvoiceException(Text.T("Billing.Quote.OnlyAnsweredCanReopen"));
+        }
+
+        quote.Status = QuoteStatus.Open;
+        quote.AnsweredDate = null;
+        await db.SaveChangesAsync(ct);
+        await activity.LogAsync(Text.T("Billing.Activity.QuoteReopened"), nameof(Quote), quote.Id, quote.Number);
+    }
+
+    /// <summary>Notes that an issued quote was sent another way (by hand, from another program).</summary>
+    public async Task MarkSentAsync(Quote quote, CancellationToken ct = default)
+    {
+        if (quote.IsDraft)
+        {
+            throw new InvoiceException(Text.T("Billing.Document.IssueFirstToSend"));
+        }
+
+        quote.SentDate = clock.GetUtcNow().UtcDateTime;
+        await db.SaveChangesAsync(ct);
+        await activity.LogAsync(Text.T("Billing.Activity.MarkedSent"), nameof(Quote), quote.Id, quote.Number);
+    }
+
     /// <summary>An invoice draft from the quote: recipient, positions and closing text; the quote is marked as invoiced.</summary>
     public async Task<Invoice> ToInvoiceAsync(Quote quote, CancellationToken ct = default)
     {

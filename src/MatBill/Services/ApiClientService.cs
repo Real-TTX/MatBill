@@ -25,7 +25,7 @@ public sealed class ApiClientService(MbDbContext db, ConfigStore config, TimePro
     public static string NewKey() => Prefix + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     /// <summary>Makes a client with a new key. The plain key is returned here and nowhere else.</summary>
-    public async Task<(ApiClient Client, string Key)> CreateAsync(string name, bool canCreate, bool canRead, bool canIssue, string? numberPattern, CancellationToken ct = default)
+    public async Task<(ApiClient Client, string Key)> CreateAsync(string name, bool canCreate, bool canRead, bool canIssue, string? numberPattern, bool canUseApp = false, CancellationToken ct = default)
     {
         var key = NewKey();
         var client = new ApiClient
@@ -36,6 +36,7 @@ public sealed class ApiClientService(MbDbContext db, ConfigStore config, TimePro
             CanCreate = canCreate,
             CanRead = canRead,
             CanIssue = canIssue,
+            CanUseApp = canUseApp,
             NumberPattern = string.IsNullOrWhiteSpace(numberPattern) ? null : numberPattern.Trim(),
         };
         db.ApiClient.Add(client);

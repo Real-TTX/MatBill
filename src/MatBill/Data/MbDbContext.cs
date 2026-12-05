@@ -92,6 +92,15 @@ public class MbDbContext(DbContextOptions<MbDbContext> options, ICurrentUser cur
             }
         }
 
+        // The records an app knows by a GUID (/api/app/v1): unique over all rows (also the deleted ones, so an id is never given twice); the database makes one
+        // for a row inserted without it. The change feed asks for what changed after a moment: UpdateDate is indexed.
+        foreach (var type in new[] { typeof(Customer), typeof(Product), typeof(Invoice), typeof(Quote), typeof(RecurringInvoice), typeof(Expense) })
+        {
+            b.Entity(type).Property(nameof(IAppRecord.AppId)).HasDefaultValueSql("gen_random_uuid()");
+            b.Entity(type).HasIndex(nameof(IAppRecord.AppId)).IsUnique();
+            b.Entity(type).HasIndex(nameof(AuditedEntity.UpdateDate));
+        }
+
         b.Entity<User>().Ignore(x => x.Initials);
         b.Entity<Customer>().Ignore(x => x.AddressLine);
         b.Entity<Invoice>().Ignore(x => x.IsDraft);
@@ -270,11 +279,41 @@ public class MbDbContext(DbContextOptions<MbDbContext> options, ICurrentUser cur
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
+    private const long TicksPerMicrosecond = 10;
+
+    /// <summary>
+    /// A position that was added, changed or removed changes its document (or series template): the document is marked modified, so that its
+    /// <see cref="AuditedEntity.UpdateDate"/> (the revision an app sees) moves with every change of its content.
+    /// </summary>
+    private void TouchDocumentsOfChangedLines()
+    {
+        foreach (var entry in ChangeTracker.Entries<LineBase>().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList())
+        {
+            AuditedEntity? document = entry.Entity switch
+            {
+                InvoiceLine l => l.Invoice ?? Tracked<Invoice>(l.InvoiceId),
+                QuoteLine l => l.Quote ?? Tracked<Quote>(l.QuoteId),
+                RecurringInvoiceLine l => l.RecurringInvoice ?? Tracked<RecurringInvoice>(l.RecurringInvoiceId),
+                _ => null,
+            };
+            if (document is not null && Entry(document) is { State: EntityState.Unchanged } parent)
+            {
+                parent.Property(nameof(AuditedEntity.UpdateDate)).IsModified = true;
+            }
+        }
+    }
+
+    private T? Tracked<T>(long id) where T : AuditedEntity
+        => ChangeTracker.Entries<T>().FirstOrDefault(e => e.Entity.Id == id)?.Entity;
+
     /// <summary>Fills the audit columns and turns a delete of a soft-deletable record into a state change.</summary>
     private void Stamp()
     {
-        var now = clock.GetUtcNow().UtcDateTime;
+        // PostgreSQL keeps microseconds: the time in memory is the one that is read back (the revision of the app API is its ticks).
+        var utc = clock.GetUtcNow().UtcDateTime;
+        var now = new DateTime(utc.Ticks - utc.Ticks % TicksPerMicrosecond, DateTimeKind.Utc);
         var userId = currentUser.UserId;
+        TouchDocumentsOfChangedLines();
 
         foreach (var entry in ChangeTracker.Entries<AuditedEntity>().ToList())
         {
@@ -303,7 +342,9 @@ public class MbDbContext(DbContextOptions<MbDbContext> options, ICurrentUser cur
                     break;
 
                 case EntityState.Modified:
-                    entry.Entity.UpdateDate = now;
+                    // strictly growing, even when two saves fall into the same microsecond or the clock went back: a revision never repeats
+                    var before = entry.OriginalValues.GetValue<DateTime>(nameof(AuditedEntity.UpdateDate));
+                    entry.Entity.UpdateDate = now > before ? now : before.AddTicks(TicksPerMicrosecond);
                     entry.Entity.UpdateUserId = userId;
                     entry.Property(nameof(AuditedEntity.CreateDate)).IsModified = false;
                     entry.Property(nameof(AuditedEntity.CreateUserId)).IsModified = false;

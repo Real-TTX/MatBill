@@ -17,7 +17,7 @@ namespace MatBill.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -89,6 +89,9 @@ namespace MatBill.Data.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanRead")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanUseApp")
                         .HasColumnType("boolean");
 
                     b.Property<DateTime>("CreateDate")
@@ -620,6 +623,11 @@ namespace MatBill.Data.Migrations
                     b.Property<long?>("ApiClientId")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid>("AppId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
                     b.Property<string>("BuyerReference")
                         .HasColumnType("text");
 
@@ -686,11 +694,16 @@ namespace MatBill.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AppId")
+                        .IsUnique();
+
                     b.HasIndex("Name");
 
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasFilter("\"UpdateState\" <> 0");
+
+                    b.HasIndex("UpdateDate");
 
                     b.HasIndex("ApiClientId", "ExternalRef")
                         .IsUnique()
@@ -706,6 +719,9 @@ namespace MatBill.Data.Migrations
                         .HasColumnType("bigint");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid?>("AppId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreateDate")
                         .HasColumnType("timestamp with time zone");
@@ -758,6 +774,11 @@ namespace MatBill.Data.Migrations
                         .HasColumnType("bigint");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AppId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
 
                     b.Property<string>("Category")
                         .IsRequired()
@@ -840,6 +861,9 @@ namespace MatBill.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AppId")
+                        .IsUnique();
+
                     b.HasIndex("ExpenseDate");
 
                     b.HasIndex("Number")
@@ -849,6 +873,8 @@ namespace MatBill.Data.Migrations
                     b.HasIndex("ReceiptFileId");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("UpdateDate");
 
                     b.HasIndex("ImportSource", "ImportRef")
                         .IsUnique()
@@ -873,6 +899,11 @@ namespace MatBill.Data.Migrations
 
                     b.Property<string>("ApiReference")
                         .HasColumnType("text");
+
+                    b.Property<Guid>("AppId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
 
                     b.Property<string>("BuyerReference")
                         .HasColumnType("text");
@@ -1027,6 +1058,9 @@ namespace MatBill.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AppId")
+                        .IsUnique();
+
                     b.HasIndex("CustomerId");
 
                     b.HasIndex("InvoiceDate");
@@ -1038,6 +1072,8 @@ namespace MatBill.Data.Migrations
                     b.HasIndex("PdfFileId");
 
                     b.HasIndex("SendState");
+
+                    b.HasIndex("UpdateDate");
 
                     b.HasIndex("ApiClientId", "ApiReference")
                         .IsUnique()
@@ -1269,6 +1305,11 @@ namespace MatBill.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<Guid>("AppId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
                     b.Property<DateTime>("CreateDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -1312,7 +1353,12 @@ namespace MatBill.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AppId")
+                        .IsUnique();
+
                     b.HasIndex("Name");
+
+                    b.HasIndex("UpdateDate");
 
                     b.ToTable("Product");
                 });
@@ -1327,6 +1373,11 @@ namespace MatBill.Data.Migrations
 
                     b.Property<DateTime?>("AnsweredDate")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("AppId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
 
                     b.Property<string>("ClosingText")
                         .HasColumnType("text");
@@ -1422,6 +1473,9 @@ namespace MatBill.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AppId")
+                        .IsUnique();
+
                     b.HasIndex("CustomerId");
 
                     b.HasIndex("Number")
@@ -1429,6 +1483,8 @@ namespace MatBill.Data.Migrations
                         .HasFilter("\"Number\" IS NOT NULL");
 
                     b.HasIndex("PdfFileId");
+
+                    b.HasIndex("UpdateDate");
 
                     b.HasIndex("Status", "ValidUntil");
 
@@ -1497,6 +1553,11 @@ namespace MatBill.Data.Migrations
                         .HasColumnType("bigint");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AppId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
 
                     b.Property<bool>("AutoSend")
                         .HasColumnType("boolean");
@@ -1579,7 +1640,12 @@ namespace MatBill.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AppId")
+                        .IsUnique();
+
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("UpdateDate");
 
                     b.HasIndex("Status", "NextRunDate");
 

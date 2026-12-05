@@ -89,9 +89,14 @@ public sealed class InvoiceRequestPeriod
     public DateOnly? To { get; set; }
 }
 
-/// <summary>A request that cannot be served: the HTTP status, a stable code for programs, a sentence for people (English) and the problems of the fields.</summary>
-public sealed class ApiRequestException(int status, string code, string message, IReadOnlyList<string>? problems = null) : Exception(message)
+/// <summary>
+/// A request that cannot be served: the HTTP status, a stable code for programs, a sentence for people (English), the problems of the fields and, for a
+/// conflict of the app API, the record as it is now (<see cref="Current"/>).
+/// </summary>
+public sealed class ApiRequestException(int status, string code, string message, IReadOnlyList<string>? problems = null, object? current = null) : Exception(message)
 {
+    public object? Current { get; } = current;
+
     public int Status { get; } = status;
 
     public string Code { get; } = code;

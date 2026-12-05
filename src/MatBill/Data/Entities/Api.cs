@@ -28,6 +28,12 @@ public class ApiClient : AuditedEntity
     public bool CanIssue { get; set; }
 
     /// <summary>
+    /// May use the app API (<c>/api/app/v1</c>, docs/APP-API.md): read and change everything like a program of the owner (ThixBill opens MatBill as
+    /// its library). Independent of the rights of <c>/api/v1</c>.
+    /// </summary>
+    public bool CanUseApp { get; set; }
+
+    /// <summary>
     /// The pattern of the client's own invoice number range ("RE-MAT-{YYYY}-{NNNN}"), counted in the range <c>invoice:client:&lt;id&gt;</c>;
     /// null or empty: its invoices take the normal invoice range.
     /// </summary>

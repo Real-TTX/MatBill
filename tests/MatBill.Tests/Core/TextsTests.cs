@@ -9,12 +9,12 @@ public sealed partial class TextsTests
     private static readonly string Source = Path.Combine(RepoRoot(), "src", "MatBill");
 
     // Documents for customers and the tax office stay German on purpose (InvoiceDocument, PDF, e-invoice, mail templates, export, sample data),
-    // and so do the German templates of the configuration and the German words a bank statement is read by.
+    // and so do the German templates of the configuration, the German data of ThixBill's library format (the payment method "Überweisung") and the German words a bank statement is read by.
     private static readonly string[] GermanOnPurpose =
     [
         "Services/InvoicePdf.cs", "Services/InvoiceDocument.cs", "Services/DocumentTextPresets.cs", "Services/EInvoice.cs", "Services/ExportService.cs", "Services/DemoData.cs",
         "Services/MailService.cs", "Configuration/AppConfig.cs", "Pages/Shared/_DocumentView.cshtml", "Pages/Shared/_DocumentLine.cshtml",
-        "Pages/Shared/_DocumentEditor.cshtml", "Pages/Shared/SampleDocument.cs", "Data/Migrations/", "Resources/Texts/", "wwwroot/ui/",
+        "Pages/Shared/_DocumentEditor.cshtml", "Pages/Shared/SampleDocument.cs", "Services/AppRecords.cs", "Data/Migrations/", "Resources/Texts/", "wwwroot/ui/",
     ];
 
     [Fact]

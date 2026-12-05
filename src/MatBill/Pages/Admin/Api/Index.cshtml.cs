@@ -51,11 +51,11 @@ public sealed class IndexModel(MbDbContext db, PublicUrl urls) : PageModelBase
         Toolbar = result.Toolbar;
         Pager = result.Pager;
         string never = L["Api.Never"], active = L["Api.Active"], revoked = L["Api.RevokedPill"], normal = L["Api.Range.Normal"];
-        string create = L["Api.Right.Create"], read = L["Api.Right.Read"], issue = L["Api.Right.Issue"];
+        string create = L["Api.Right.Create"], read = L["Api.Right.Read"], issue = L["Api.Right.Issue"], app = L["Api.Right.App"];
         Table = TableModel.Of("api-table", L["Api.Title"], result.Items,
         [
             (new TableColumn(L["Common.Name"]), c => Ui.NameWithSub(c.Name, $"/Admin/Api/Edit?id={c.Id}", c.KeyPrefix + "…")),
-            (new TableColumn(L["Api.Rights"], HideOnPhone: true), c => Ui.Text(string.Join(" · ", new[] { c.CanCreate ? create : null, c.CanRead ? read : null, c.CanIssue ? issue : null }.Where(r => r is not null)))),
+            (new TableColumn(L["Api.Rights"], HideOnPhone: true), c => Ui.Text(string.Join(" · ", new[] { c.CanCreate ? create : null, c.CanRead ? read : null, c.CanIssue ? issue : null, c.CanUseApp ? app : null }.Where(r => r is not null)))),
             (new TableColumn(L["Api.Range"], HideOnPhone: true), c => c.NumberPattern is { Length: > 0 } p ? Ui.Mono(p) : Ui.Text(normal)),
             (new TableColumn(L["Api.LastUsed"], HideOnPhone: true), c => Ui.Text(c.LastUsedDate is null ? never : Fmt.Moment(c.LastUsedDate))),
             (new TableColumn(L["Common.Status"]), c => c.IsActive ? Ui.Pill(active, "ok") : Ui.Pill(revoked, "error")),

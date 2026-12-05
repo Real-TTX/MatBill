@@ -172,6 +172,7 @@ public sealed class TestInvoiceService(MbDbContext db, NumberService numbers, Fi
                 db.DeletedDocument.Add(new DeletedDocument
                 {
                     Kind = i.Kind,
+                    AppId = i.AppId,
                     Number = i.Number ?? "",
                     DocumentDate = i.InvoiceDate,
                     GrossTotal = i.GrossTotal,

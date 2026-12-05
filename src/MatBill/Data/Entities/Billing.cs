@@ -9,8 +9,11 @@ public enum CustomerKind
 }
 
 /// <summary>Who receives invoices. An invoice copies the address when it is written, so a later change of the customer never changes an issued invoice.</summary>
-public class Customer : AuditedEntity, ISoftDeletable
+public class Customer : AuditedEntity, ISoftDeletable, IAppRecord
 {
+    /// <summary>The id an app knows this record by (<see cref="IAppRecord"/>).</summary>
+    public Guid AppId { get; set; } = Guid.NewGuid();
+
     /// <summary>The customer number ("K-0001"), given from the number range of the customers.</summary>
     public string Number { get; set; } = "";
 
@@ -66,8 +69,11 @@ public enum ProductKind
 }
 
 /// <summary>A product or a service that a position of an invoice can be taken from. The position copies it: a later price change never changes an invoice.</summary>
-public class Product : AuditedEntity, ISoftDeletable
+public class Product : AuditedEntity, ISoftDeletable, IAppRecord
 {
+    /// <summary>The id an app knows this record by (<see cref="IAppRecord"/>).</summary>
+    public Guid AppId { get; set; } = Guid.NewGuid();
+
     public string Name { get; set; } = "";
 
     public string? Description { get; set; }
@@ -136,8 +142,11 @@ public enum SendState
     Failed,
 }
 
-public class Invoice : AuditedEntity, ISoftDeletable
+public class Invoice : AuditedEntity, ISoftDeletable, IAppRecord
 {
+    /// <summary>The id an app knows this record by (<see cref="IAppRecord"/>).</summary>
+    public Guid AppId { get; set; } = Guid.NewGuid();
+
     /// <summary>The invoice number; null while it is a draft (the number is given when it is issued, so the range has no gaps).</summary>
     /// <summary>Invoice, or the cancellation invoice of another one (negative amounts, own number, refers to the cancelled one).</summary>
     public InvoiceKind Kind { get; set; } = InvoiceKind.Invoice;
@@ -291,8 +300,11 @@ public enum RecurringStatus
 /// A series: the template of future invoices. Each run makes an invoice of its own (number, date, status) from the template; changing the template changes
 /// only what comes next, never an invoice that was already made.
 /// </summary>
-public class RecurringInvoice : AuditedEntity, ISoftDeletable
+public class RecurringInvoice : AuditedEntity, ISoftDeletable, IAppRecord
 {
+    /// <summary>The id an app knows this record by (<see cref="IAppRecord"/>).</summary>
+    public Guid AppId { get; set; } = Guid.NewGuid();
+
     public string Name { get; set; } = "";
 
     public long CustomerId { get; set; }

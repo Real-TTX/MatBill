@@ -39,13 +39,18 @@ Test changes by **rebuilding the container and redeploying the stack**. Wait for
   A range is a name + a pattern; the counter lives in `NumberSequence (Name, Period)`. Every name `invoice` or `invoice:*` is an invoice range (numbers checked
   against all invoices, so ranges never hand out a number twice). Pattern fields preview live (`data-number-pattern` + `data-number-next` in `app.js`).
 - **The API** (`Api/InvoiceRequestApi.cs`, `/api/v1`, docs/API.md): other programs (first: Matmon.Cloud) request invoices with a key. `ApiClient` (Data/Entities/Api.cs:
-  name, `KeyPrefix` + SHA-256 `KeyHash`, rights `CanCreate`/`CanRead`/`CanIssue`, optional `NumberPattern`, `RevokedDate`, last use) is managed under
+  name, `KeyPrefix` + SHA-256 `KeyHash`, rights `CanCreate`/`CanRead`/`CanIssue` (and `CanUseApp` for the app API), optional `NumberPattern`, `RevokedDate`, last use) is managed under
   *Einstellungen › API* (`Pages/Admin/Api`: key shown once via TempData, renew, revoke - never deleted). `ApiClientService` = keys (`mbk_` + 43, found by
   prefix, compared in constant time); `InvoiceRequestService` = the logic (testable without HTTP). The group is `AllowAnonymous` + `DisableAntiforgery` +
   rate limit `api` (120/min per address) + an endpoint filter that authenticates, sets `no-store` and acts as `RunAs(null, "API: <name>")`; every answer is
-  JSON (also the catch-all 404, so the status-code page never re-executes into HTML). Errors: `ApiRequestException(status, code, message, problems)`.
+  JSON (also the catch-all 404, so the status-code page never re-executes into HTML). Errors: `ApiRequestException(status, code, message, problems, current)`.
+- **The app API** (`Api/AppApi.cs`, `/api/app/v1`, docs/APP-API.md): ThixBill opens MatBill as its library. Same keys, rate limit, filter and errors as `/api/v1`;
+  the right `ApiClient.CanUseApp` (else `403 app_not_allowed`). `AppLibraryService` = the logic (testable without HTTP), `AppRecords.cs` = ThixBill's
+  library shapes (camelCase, enums by name: `AppApi.Json`). Records are known by `AppId` (`IAppRecord`: Customer, Product, Invoice, Quote,
+  RecurringInvoice, Expense; uuid, unique over all rows, default `gen_random_uuid()`), the revision is `UpdateDate.Ticks`, the change feed is
+  `GET /changes?since=<ticks>` (soft deletes and `DeletedDocument.AppId` as `deleted`). `AppApiTests`.
 - **Forwarded headers** (`X-Forwarded-For/-Proto/-Host`, `UseForwardedHeaders` in Program.cs) are believed only from the proxies in `MATBILL__Server__TrustedProxies` (`MatBill.Core/Security/TrustedProxies`, `ServerConfig.TrustedProxies`; default loopback + RFC 1918 + link-local + IPv6 ULA, `any` = everybody, read at start). They used to be believed from ANY sender, so a caller could pick the address the rate limits (API, sign-in) count and the host links are built from. Same rule as Matmon. On Docker Desktop every published-port connection comes from the private gateway, so there the default still trusts it; on Linux the real client address arrives. `TrustedProxiesTests`.
-- `tests/MatBill.Tests` (Core unit tests, Integration against PostgreSQL; `ApiTests` covers keys, rights, idempotency, customers, ranges), `tests/e2e/flow.js` (Playwright).
+- `tests/MatBill.Tests` (Core unit tests, Integration against PostgreSQL; `ApiTests` covers keys, rights, idempotency, customers, ranges), `AppApiTests` the app API, `tests/e2e/flow.js` (Playwright).
 
 ## Rules of the API
 
@@ -58,6 +63,21 @@ Test changes by **rebuilding the container and redeploying the stack**. Wait for
   other fields when sent) - issued invoices keep their copy of the address. `Invoice.ApiNote` is for the person who checks the draft (shown, not printed).
 - A client sees only its own invoices (and their cancellations); documents only of issued ones (`409 not_issued` for a draft).
 - UI: the list marks requested invoices "von <Client>" and filters `origin=api` / `client=<id>`; the invoice page has a pill and the card `_ApiOrigin`.
+
+## Rules of the app API
+
+- **The same rules as the interface**: every change goes through the services of the pages (InvoiceService, QuoteService, RecurringService, ExpenseService,
+  NumberService, MatchingService); a rule that a page checks by itself (deleting a customer, saving a series, deleting an expense) is repeated in
+  `AppLibraryService` - change both together. A new rule belongs in a service, then both use it. Invoices of the app get no `ApiClientId`: they take the
+  normal ranges and count as made in MatBill (a test invoice can still be deleted).
+- **Revisions**: `MbDbContext.Stamp` keeps `UpdateDate` in microseconds and strictly growing, and a changed, added or removed position touches its document or
+  series (`TouchDocumentsOfChangedLines`), so every change of content gives a new revision. A PUT with another revision answers `409 conflict` + `current`;
+  the row is locked (`SELECT … FOR UPDATE`) while it is checked and saved; a create of an id that exists only as deleted is `409 deleted`.
+- **The change feed** is ordered by `UpdateDate` (indexed): at most `FeedLimit` (2000) records, never splitting a moment; its cursor stays `FeedOverlap`
+  (30 s) behind the clock, so a late commit is not lost and recent changes come twice. A new soft-deletable record kind for apps needs `IAppRecord`, the
+  index and a place in `ChangesAsync`.
+- What MatBill cannot keep of ThixBill's format (document notes, archived customers, part payments, several receipts, payment methods, `issueAutomatically`)
+  is listed in docs/APP-API.md and in ThixBill's docs/MATBILL-API.md: change both together.
 
 ## Rules of the domain
 
@@ -97,7 +117,7 @@ Test changes by **rebuilding the container and redeploying the stack**. Wait for
 - Money: `numeric(18,2)` totals, unit price `numeric(18,4)`, quantity `numeric(18,3)`; positions rounded to cents, tax per rate on the sum (`InvoiceMath`); the editor's
   script repeats the same arithmetic. Amounts in forms are strings in German format, read with `Amount.TryParse`.
 - Database: tables PascalCase, `Id` bigint, audit columns filled by `MbDbContext`, `UpdateState` soft delete (`ISoftDeletable`: User, Customer, Product, Invoice,
-  RecurringInvoice), enums as text, `Token` uuid for secrets (`UserSession`, `ShareLink`, `StoredFile`, `BankConnection`). Configuration (company, invoicing, mail, banking, storage, security,
+  RecurringInvoice), `AppId` uuid for the records of apps (`IAppRecord`), enums as text, `Token` uuid for secrets (`UserSession`, `ShareLink`, `StoredFile`, `BankConnection`). Configuration (company, invoicing, mail, banking, storage, security,
   backup) is JSON in `/data/config/app.json` (`ConfigStore`), logic in the database. No automatic EF retry.
 
 ## UI conventions

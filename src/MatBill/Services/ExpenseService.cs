@@ -39,7 +39,8 @@ public sealed class ExpenseService(MbDbContext db, ConfigStore config, NumberSer
         return (nn, tax, nn + tax);
     }
 
-    public async Task SaveAsync(Expense expense, CancellationToken ct = default)
+    /// <summary>Saves an expense (a new one gets its receipt number). A person who saves it has looked at it; an app says so with <paramref name="reviewed"/>.</summary>
+    public async Task SaveAsync(Expense expense, CancellationToken ct = default, bool reviewed = true)
     {
         if (expense.Id == 0)
         {
@@ -47,7 +48,7 @@ public sealed class ExpenseService(MbDbContext db, ConfigStore config, NumberSer
             db.Expense.Add(expense);
         }
 
-        expense.NeedsReview = false;
+        expense.NeedsReview = !reviewed;
         await db.SaveChangesAsync(ct);
     }
 
