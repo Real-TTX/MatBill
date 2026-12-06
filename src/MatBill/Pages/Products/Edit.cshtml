@@ -4,7 +4,7 @@
 @{
     var kinds = Controls.Options.Of<ProductKind>(Labels.Of);
     var rates = InvoiceMath.CommonTaxRates.Select(r => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem($"{Amount.Quantity(r)} %", Amount.Quantity(r))).ToList();
-    string? usedIn = Model.Product is null ? null : L["Products.UsedIn", Model.UsedIn];
+    string? usedIn = Model.Product is null ? null : L["Products.UsedIn", Model.UsedIn].Value;
 }
 
 <form class="mat-form" method="post" novalidate>

@@ -110,7 +110,7 @@ public sealed class IndexModel(MbDbContext db, InvoiceService invoices, TestInvo
     private async Task BuildAsync()
     {
         var title = Selected is null ? L["Admin.TestInvoices.Title"].Value : Problems.Count > 0 ? L["Admin.TestInvoices.Blocked.Title"].Value : L["Admin.TestInvoices.Confirm.Title", Selected.Number ?? ""].Value;
-        Head(title, Selected is null ? L["Admin.TestInvoices.Sub"] : null, (L["Admin.Settings"], null), (L["Admin.TestInvoices.Title"], Selected is null ? null : "/Admin/TestInvoices"));
+        Head(title, Selected is null ? L["Admin.TestInvoices.Sub"].Value : null, (L["Admin.Settings"], null), (L["Admin.TestInvoices.Title"], Selected is null ? null : "/Admin/TestInvoices"));
         ViewData["ActiveHref"] = "/Admin/Invoicing";
 
         var candidates = (await tests.CandidatesAsync(HttpContext.RequestAborted)).Take(Shown).ToList();

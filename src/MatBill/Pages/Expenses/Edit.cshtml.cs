@@ -172,7 +172,7 @@ public sealed class EditModel(MbDbContext db, ExpenseService expenses, MatchingS
     private async Task LoadAsync()
     {
         var title = Expense is null ? L["Expenses.Edit.NewTitle"].Value : Expense.Supplier;
-        Head(title, Expense is null ? null : Expense.FromEInvoice ? L["Expenses.Edit.Sub.EInvoice", Expense.Number] : L["Expenses.Edit.Sub", Expense.Number], (L["Expenses.Title"], "/Expenses"), (Expense?.Number ?? L["Common.New"].Value, null));
+        Head(title, Expense is null ? null : Expense.FromEInvoice ? L["Expenses.Edit.Sub.EInvoice", Expense.Number].Value : L["Expenses.Edit.Sub", Expense.Number].Value, (L["Expenses.Title"], "/Expenses"), (Expense?.Number ?? L["Common.New"].Value, null));
         ViewData["ActiveHref"] = "/Expenses";
         ViewData["Width"] = "wide";
         Suppliers = await expenses.SuppliersAsync();

@@ -107,7 +107,7 @@ public sealed class DocumentTests
         using var document = PdfDocument.Open(InvoicePdf.Render(sample.Doc, sample.Company, logo));
         var page = document.GetPage(1);
         var image = Assert.Single(page.GetImages());
-        var box = image.Bounds;
+        var box = image.BoundingBox;
         var middle = (box.Left + box.Right) / 2;
         const double mm = 72 / 25.4;
         Assert.InRange(box.Height, height * mm - 1, height * mm + 1);

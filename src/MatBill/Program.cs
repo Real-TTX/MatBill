@@ -518,6 +518,14 @@ app.MapGet("/s/{token:guid}/pdf", async (Guid token, HttpContext http, ShareServ
 app.MapGet("/Company", () => Results.Redirect("/Admin/Company"));
 app.MapGet("/Branding", () => Results.Redirect("/Admin/Branding"));
 
+// A record of the app API by its AppId (ThixBill's "In MatBill öffnen"): the edit page of the record. Behind the normal sign-in and roles (the fallback policy,
+// like the edit pages; not signed in = the sign-in page, which comes back here); an unknown kind or record, or a deleted one, is the normal not-found page.
+app.MapGet("/Open/{kind}/{appId:guid}", async (string kind, Guid appId, HttpContext http, MbDbContext db) =>
+{
+    http.Response.Headers.CacheControl = "private, no-store";
+    return await AppRecordLinks.EditPathAsync(db, kind, appId, http.RequestAborted) is { } path ? Results.Redirect(path) : Results.NotFound();
+});
+
 app.MapRazorPages();
 
 await app.RunAsync();

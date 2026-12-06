@@ -187,7 +187,7 @@ public sealed class EditModel(MbDbContext db, NumberService numbers, Configurati
     private async Task LoadAsync()
     {
         var title = Customer?.Name ?? L["Customers.New"];
-        Head(title, Customer is null ? null : L["Customers.NumberSub", Customer.Number], (L["Customers.Title"], "/Customers"), (title, null));
+        Head(title, Customer is null ? null : L["Customers.NumberSub", Customer.Number].Value, (L["Customers.Title"], "/Customers"), (title, null));
         ViewData["ActiveHref"] = "/Customers";
 
         // a field with an error may be on a tab that is not the first: that tab opens

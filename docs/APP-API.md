@@ -95,6 +95,29 @@ recipient becomes a customer), `CheckIssuable` + `IssueAsync`, `CancelAsync`, `M
 - The cursor (ticks) stays **30 seconds behind the clock** (`AppLibraryService.FeedOverlap`): a save that took its time before and committed after an
   answer is still found. What changed within the last 30 seconds therefore comes again with the same `revision` – an app takes that as no change.
 
+## Opening a record in the web interface
+
+`GET https://<matbill>/Open/{kind}/{id}` is a page of the interface, not of the API (no key, the normal sign-in of a person): it redirects to the
+edit page of the record with the app id `id`, so an app opens an item in the browser without knowing MatBill's row ids (ThixBill's
+„In MatBill öffnen“).
+
+| `kind` | Record | Redirects to |
+|---|---|---|
+| `invoice` | `Invoice` (a ThixBill document of type `Invoice` or `Cancellation`) | `/Invoices/Edit?id=<row id>` |
+| `quote` | `Quote` (type `Quote`) | `/Quotes/Edit?id=<row id>` |
+| `customer` | `Customer` | `/Customers/Edit?id=<row id>` |
+| `expense` | `Expense` | `/Expenses/Edit?id=<row id>` |
+| `product` | `Product` | `/Products/Edit?id=<row id>` |
+| `recurring` | `RecurringInvoice` | `/Recurring/Edit?id=<row id>` |
+
+- The same access as the edit pages: a signed-in administrator or user; somebody who is not signed in goes to the sign-in page and comes back to
+  the record after it (also for an id that does not exist: nothing is told before the sign-in).
+- The record is looked up as the edit page looks it up: an unknown `kind`, an unknown id, the id of another kind or a deleted record answer the
+  normal not-found page (`404`). `kind` is read in any case; `id` is any form of a uuid (anything else: `404`).
+- `Cache-Control: private, no-store`; the service worker keeps no copy of a redirect.
+
+Code: `Services/AppRecordLinks.cs` (`EditPathAsync`, the kinds), the endpoint in `Program.cs`, tests `tests/MatBill.Tests/Integration/OpenTests.cs`.
+
 ## How MatBill maps its data
 
 - `BillDocument.type`: `Invoice` / `Cancellation` = a MatBill invoice (`Kind`), `Quote` = a MatBill quote. A cancellation is only made by `cancel`

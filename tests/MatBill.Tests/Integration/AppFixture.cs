@@ -172,3 +172,15 @@ public sealed class DatabaseFactAttribute : FactAttribute
         }
     }
 }
+
+/// <summary>A theory that needs the PostgreSQL of <see cref="AppFixture.Variable"/>; without it the test is skipped (and says so).</summary>
+public sealed class DatabaseTheoryAttribute : TheoryAttribute
+{
+    public DatabaseTheoryAttribute()
+    {
+        if (!AppFixture.Available)
+        {
+            Skip = $"{AppFixture.Variable} is not set: no PostgreSQL to run the application against.";
+        }
+    }
+}

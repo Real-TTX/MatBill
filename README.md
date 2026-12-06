@@ -323,6 +323,11 @@ curl -H "Authorization: Bearer mbk_…" -o rechnung.pdf https://matbill.example.
 
 Dieselbe `reference` zweimal ergibt dieselbe Rechnung. Alles Weitere – Felder, Antworten, Fehlercodes – steht in [docs/API.md](docs/API.md).
 
+Die Desktop-App **ThixBill** öffnet MatBill als ihre Bibliothek über die App-API `/api/app/v1` ([docs/APP-API.md](docs/APP-API.md)).
+Mit „In MatBill öffnen“ springt sie zu einem Eintrag in der Weboberfläche: `/Open/{art}/{id}` (`invoice`, `quote`, `customer`, `expense`,
+`product`, `recurring` und die GUID des Eintrags aus der App-API) leitet nach der normalen Anmeldung auf die Bearbeitungsseite weiter;
+einen unbekannten oder gelöschten Eintrag beantwortet die normale „Das gibt es nicht“-Seite.
+
 ## Wie es gebaut ist
 
 - **ASP.NET Core 10 Razor Pages**, **EF Core 10** auf **PostgreSQL 17**
