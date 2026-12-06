@@ -51,6 +51,7 @@ public sealed class IndexModel(MbDbContext db, PublicUrl urls) : PageModelBase
         Toolbar = result.Toolbar;
         Pager = result.Pager;
         string never = L["Api.Never"], active = L["Api.Active"], revoked = L["Api.RevokedPill"], normal = L["Api.Range.Normal"];
+        string device = L["Api.DevicePill"];
         string create = L["Api.Right.Create"], read = L["Api.Right.Read"], issue = L["Api.Right.Issue"], app = L["Api.Right.App"];
         Table = TableModel.Of("api-table", L["Api.Title"], result.Items,
         [
@@ -58,7 +59,7 @@ public sealed class IndexModel(MbDbContext db, PublicUrl urls) : PageModelBase
             (new TableColumn(L["Api.Rights"], HideOnPhone: true), c => Ui.Text(string.Join(" · ", new[] { c.CanCreate ? create : null, c.CanRead ? read : null, c.CanIssue ? issue : null, c.CanUseApp ? app : null }.Where(r => r is not null)))),
             (new TableColumn(L["Api.Range"], HideOnPhone: true), c => c.NumberPattern is { Length: > 0 } p ? Ui.Mono(p) : Ui.Text(normal)),
             (new TableColumn(L["Api.LastUsed"], HideOnPhone: true), c => Ui.Text(c.LastUsedDate is null ? never : Fmt.Moment(c.LastUsedDate))),
-            (new TableColumn(L["Common.Status"]), c => c.IsActive ? Ui.Pill(active, "ok") : Ui.Pill(revoked, "error")),
+            (new TableColumn(L["Common.Status"]), c => c.IsActive ? Ui.Pill(c.App is null ? active : device, "ok") : Ui.Pill(revoked, "error")),
         ],
         c => [new RowAction("edit", L["Common.Edit"], $"/Admin/Api/Edit?id={c.Id}")]);
         Table = Table with { EmptyTitle = L["Api.Empty.Title"], EmptyText = L["Api.Empty.Text"], EmptyIcon = "plug" };

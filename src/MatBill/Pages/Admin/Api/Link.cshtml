@@ -1,0 +1,56 @@
+@page
+@model MatBill.Pages.Admin.Api.LinkModel
+
+@if (Model.Decision is { } decision)
+{
+    <div class="mat-alert @(decision == DeviceDecision.Allowed ? "mat-alert--success" : "mat-alert--warning")" role="status" id="link-result">
+        @Ui.Icon(decision == DeviceDecision.Allowed ? "check" : "ban")
+        <div class="mat-alert__body">
+            @if (decision == DeviceDecision.Allowed)
+            {
+                <strong>@L["Api.Link.Allowed", Model.DecidedName]</strong> @L["Api.Link.Allowed.Text"]
+            }
+            else
+            {
+                <strong>@L["Api.Link.Denied", Model.DecidedName]</strong> @L["Api.Link.Denied.Text"]
+            }
+        </div>
+    </div>
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--secondary" href="/Admin/Api">@Ui.Icon("plug")<span>@L["Api.Title"]</span></a>
+    </div>
+}
+else if (Model.Waiting is { } waiting)
+{
+    <form class="mat-form" method="post" novalidate>
+        <input type="hidden" name="Code" value="@waiting.UserCode" />
+        <mb-summary />
+        <mb-card title="@L["Api.Link.Question", waiting.AppName]" icon="monitor">
+            <p>@L["Api.Link.Explain", waiting.AppName, waiting.DeviceName]</p>
+            <dl class="mb-link-facts">
+                <dt>@L["Api.Link.App"]</dt><dd>@waiting.AppName</dd>
+                <dt>@L["Api.Link.Device"]</dt><dd>@waiting.DeviceName</dd>
+                <dt>@L["Api.Link.Code"]</dt><dd class="mat-mono mb-link-code" id="link-code">@waiting.UserCode</dd>
+            </dl>
+            <p class="mat-hint">@L["Api.Link.Compare"]</p>
+        </mb-card>
+        <div class="mat-btn-row">
+            <button type="submit" asp-page-handler="Allow" class="mat-btn mat-btn--primary">@Ui.Icon("check")<span>@L["Api.Link.Allow"]</span></button>
+            <button type="submit" asp-page-handler="Deny" class="mat-btn mat-btn--ghost">@Ui.Icon("x")<span>@L["Api.Link.Deny"]</span></button>
+        </div>
+    </form>
+}
+else
+{
+    <form class="mat-form" method="get" novalidate>
+        <mb-summary />
+        <mb-card title="@L["Api.Link.Enter"]" icon="monitor">
+            <div class="mat-form__grid">
+                <mb-input for="Code" label="@L["Api.Link.Code"]" autocomplete="off" placeholder="ABCD-1234" hint="@L["Api.Link.Enter.Hint"]" />
+            </div>
+        </mb-card>
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("arrow-right")<span>@L["Api.Link.Continue"]</span></button>
+        </div>
+    </form>
+}

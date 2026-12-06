@@ -30,6 +30,11 @@
 /* The key of an API client, shown once: the field and its copy button under the text of the alert. */
 .mb-newkey { margin-top: var(--mat-space-2); }
 .mb-newkey .mat-input { min-width: 0; }
+/* Connect a device: what asks and the code to compare */
+.mb-link-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--mat-space-2) var(--mat-space-4); margin: var(--mat-space-3) 0; }
+.mb-link-facts dt { color: var(--mat-text-muted); }
+.mb-link-facts dd { margin: 0; }
+.mb-link-code { font-size: 1.5rem; letter-spacing: 0.08em; font-weight: 600; }
 /* A note at the top of a card stands apart from the fields below it. */
 .mat-card__body > .mat-alert + .mat-form__grid { margin-top: var(--mat-space-4); }
 .mb-split { display: grid; gap: var(--mat-space-4); align-items: start; }

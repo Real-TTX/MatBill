@@ -30,6 +30,14 @@
         </div>
     }
 
+    @if (client is { App: not null })
+    {
+        <div class="mat-alert mat-alert--info" role="status">
+            @Ui.Icon("monitor")
+            <div class="mat-alert__body">@L["Api.Device", client.DeviceName ?? ""]</div>
+        </div>
+    }
+
     <mb-card title="@L["Api.Client"]" icon="plug">
         <div class="mat-form__grid">
             <mb-input for="Input.Name" label="@L["Common.Name"]" required="true" full="true" autocomplete="off" hint="@L["Api.Name.Hint"]" />

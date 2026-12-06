@@ -1,8 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using MatBill.Data.Entities;
 using MatBill.Services;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace MatBill.Api;
 
@@ -21,10 +23,53 @@ public static class AppApi
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public static void AddAppApi(this IServiceCollection services) => services.AddScoped<AppLibraryService>();
+    /// <summary>The rate limit of the sign-in of a device (anonymous): a few starts and polls a minute per caller address.</summary>
+    public const string DeviceRatePolicy = "app-device";
+
+    public static void AddAppApi(this IServiceCollection services)
+    {
+        services.AddScoped<AppLibraryService>();
+        services.AddScoped<AppSignInService>();
+        services.Configure<RateLimiterOptions>(options => options.AddPolicy(DeviceRatePolicy, http => RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })));
+    }
 
     public static void MapAppApi(this WebApplication app)
     {
+        // The sign-in of a device in the browser (docs/APP-API.md, "Signing in a device"): before there is a key, so without the key filter.
+        var device = app.MapGroup("/api/app/v1/device").AllowAnonymous().DisableAntiforgery().RequireRateLimiting(DeviceRatePolicy);
+        device.AddEndpointFilter(async (context, next) =>
+        {
+            context.HttpContext.Response.Headers.CacheControl = "no-store";
+            try
+            {
+                return await next(context);
+            }
+            catch (ApiRequestException ex)
+            {
+                return Error(ex.Status, ex.Code, ex.Message);
+            }
+            catch (JsonException ex)
+            {
+                return Error(400, "invalid_json", "The body is not valid JSON for this call: " + ex.Message);
+            }
+        });
+        device.MapPost("/start", async (HttpContext http, AppSignInService devices)
+            => Ok(await devices.StartAsync(await BodyAsync<DeviceStartInput>(http), http.RequestAborted)));
+        device.MapPost("/poll", async (HttpContext http, AppSignInService devices) =>
+        {
+            var result = await devices.PollAsync((await BodyAsync<DevicePollInput>(http)).DeviceCode, http.RequestAborted);
+            return result.State switch
+            {
+                DevicePollState.Granted => Ok(result.Answer!),
+                DevicePollState.Waiting => Error(428, "authorization_pending", "The device is not allowed yet: an administrator has to confirm it in the browser."),
+                DevicePollState.Denied => Error(400, "access_denied", "The sign-in was denied in MatBill."),
+                _ => Error(400, "expired_token", "The sign-in has expired or is finished already. Start it again."),
+            };
+        });
+        device.Map("/{**rest}", () => Error(404, "not_found", "There is no such call of the app API. See docs/APP-API.md."));
+
         var api = app.MapGroup("/api/app/v1").AllowAnonymous().DisableAntiforgery().RequireRateLimiting(InvoiceRequestApi.RatePolicy);
         api.AddEndpointFilter(async (context, next) =>
         {

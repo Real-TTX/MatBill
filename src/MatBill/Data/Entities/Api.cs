@@ -34,6 +34,15 @@ public class ApiClient : AuditedEntity
     public bool CanUseApp { get; set; }
 
     /// <summary>
+    /// The app whose sign-in in the browser made this client ("thixbill", <see cref="DeviceLink"/>); null for a client made under Einstellungen › API.
+    /// Such a client has the app right only and is named after the app and the device.
+    /// </summary>
+    public string? App { get; set; }
+
+    /// <summary>The computer the app runs on ("ANNA-PC"), set with <see cref="App"/>; a new sign-in of the same app on it replaces the client.</summary>
+    public string? DeviceName { get; set; }
+
+    /// <summary>
     /// The pattern of the client's own invoice number range ("RE-MAT-{YYYY}-{NNNN}"), counted in the range <c>invoice:client:&lt;id&gt;</c>;
     /// null or empty: its invoices take the normal invoice range.
     /// </summary>
@@ -46,4 +55,48 @@ public class ApiClient : AuditedEntity
     public string? LastUsedIp { get; set; }
 
     public bool IsActive => RevokedDate is null;
+}
+
+/// <summary>
+/// A sign-in of a device that waits for an administrator (<c>POST /api/app/v1/device/start</c>, docs/APP-API.md "Signing in a device"): the app (ThixBill)
+/// shows <see cref="UserCode"/>, an administrator opens the confirm page (Einstellungen › API › Gerät verbinden) and allows or denies it; the app polls with
+/// its secret device code and gets the key of a new <see cref="ApiClient"/> with the app right once (<see cref="DeviceLinkState.Done"/>). Only the SHA-256 of
+/// the device code is kept. A link lives ten minutes; expired ones are deleted when the next sign-in starts.
+/// </summary>
+public class DeviceLink : AuditedEntity
+{
+    /// <summary>The SHA-256 of the device code (the secret only the app knows), lower-case hex.</summary>
+    public string DeviceCodeHash { get; set; } = "";
+
+    /// <summary>The code the person reads off the app and compares (<c>WXYZ-1234</c>).</summary>
+    public string UserCode { get; set; } = "";
+
+    /// <summary>Which app asks ("thixbill").</summary>
+    public string App { get; set; } = "";
+
+    /// <summary>The name of the computer the app runs on ("ANNA-PC").</summary>
+    public string DeviceName { get; set; } = "";
+
+    public DateTime ExpiresDate { get; set; }
+
+    public DeviceLinkState State { get; set; }
+
+    /// <summary>The administrator who allowed or denied it (null while it waits).</summary>
+    public long? DecidedByUserId { get; set; }
+}
+
+/// <summary>Where the sign-in of a device stands (<see cref="DeviceLink"/>).</summary>
+public enum DeviceLinkState
+{
+    /// <summary>Waits for an administrator in the browser.</summary>
+    Pending,
+
+    /// <summary>Allowed: the next poll of the app gets its key.</summary>
+    Approved,
+
+    /// <summary>The administrator said no.</summary>
+    Denied,
+
+    /// <summary>The app fetched its key; the link is used up.</summary>
+    Done,
 }

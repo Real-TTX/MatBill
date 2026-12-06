@@ -11,7 +11,8 @@ Code: `Api/AppApi.cs` (the group and its filter), `Services/AppLibraryService.cs
 
 ## Access
 
-*Einstellungen › API*: a client with the right **„Darf wie ein Programm alles lesen und ändern (ThixBill)“** (`ApiClient.CanUseApp`, "May read
+The usual way is the **sign-in in the browser** ([below](#signing-in-a-device)): ThixBill shows a code, an administrator allows it in MatBill and
+the app gets its own key; nobody copies a key. By hand: *Einstellungen › API*: a client with the right **„Darf wie ein Programm alles lesen und ändern (ThixBill)“** (`ApiClient.CanUseApp`, "May read
 and change everything like a program"). The right is independent of the rights of `/api/v1` (a ThixBill client needs none of them). Its key
 (`mbk_…`, shown once) goes into ThixBill's library form. Every call: `Authorization: Bearer mbk_…` (or `X-Api-Key`).
 
@@ -20,6 +21,25 @@ and change everything like a program"). The right is independent of the rights o
 - errors are JSON: `{ "error": "<code>", "message": "<English sentence>", "problems": ["…"], "current": { … } }` (`problems` for a record with
   problems, `current` for a conflict); any unknown path is a JSON `404 not_found`;
 - every change is made **as the client** (`RunAs(null, "API: <name>")`): the activity log names it ("API: ThixBill auf ANNA-PC").
+
+### Signing in a device
+
+RFC 8628 in short, as MatPhoto and MatPaper do it for their apps (`Services/AppSignInService.cs`, page `Pages/Admin/Api/Link`, tests
+`DeviceSignInTests`). The two calls need no key and have their own rate limit (`app-device`, 60 a minute per address).
+
+1. `POST /api/app/v1/device/start` `{ "client": "thixbill", "deviceName": "ANNA-PC" }` →
+   `200 { "deviceCode", "userCode": "WXYZ-1234", "verificationUrl", "interval": 5, "expiresIn": 600 }`. `deviceCode` is the app's secret (only its
+   SHA-256 is kept, table `DeviceLink`); `verificationUrl` is `<public address>/Admin/Api/Link?code=WXYZ-1234`.
+2. The app shows `userCode` and opens `verificationUrl`. The page is behind the normal sign-in, **administrators only** (the address with the code
+   survives the sign-in); it names the app and the computer and shows the code to compare: *Erlauben* / *Ablehnen*. Without a code, or under
+   *Einstellungen › API › Gerät verbinden*, the code is typed (case and dash do not matter).
+3. `POST /api/app/v1/device/poll` `{ "deviceCode" }` every `interval` seconds: `428 authorization_pending` while it waits, **`200 { "token":
+   "mbk_…", "accountName" }` once** when allowed, `400 access_denied` when denied, `400 expired_token` when expired (10 minutes), unknown or fetched
+   already.
+
+The key belongs to a new client named „ThixBill · ANNA-PC“ (`ApiClient.App`, `ApiClient.DeviceName`) with the app right only. It is listed under
+*Einstellungen › API* (pill „Gerät“) and revoked there like any other. A new sign-in of the same app on the same computer revokes the client it had.
+At most 50 connected devices. A MatBill from before this answers `device/start` with `401 invalid_key`.
 
 ## Identities and revisions
 

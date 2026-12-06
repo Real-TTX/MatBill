@@ -50,6 +50,7 @@ public class MbDbContext(DbContextOptions<MbDbContext> options, ICurrentUser cur
     public DbSet<NumberSequence> NumberSequence => Set<NumberSequence>();
 
     public DbSet<ApiClient> ApiClient => Set<ApiClient>();
+    public DbSet<DeviceLink> DeviceLink => Set<DeviceLink>();
 
     public DbSet<StoredFile> StoredFile => Set<StoredFile>();
 
@@ -245,6 +246,19 @@ public class MbDbContext(DbContextOptions<MbDbContext> options, ICurrentUser cur
         {
             e.HasIndex(x => x.KeyPrefix);
             e.HasIndex(x => x.KeyHash).IsUnique();
+            e.Property(x => x.App).HasMaxLength(40);
+            e.Property(x => x.DeviceName).HasMaxLength(120);
+        });
+
+        // A device finds its sign-in by the hash of its code, the confirm page by the code the person types.
+        b.Entity<DeviceLink>(e =>
+        {
+            e.HasIndex(x => x.DeviceCodeHash).IsUnique();
+            e.HasIndex(x => x.UserCode);
+            e.Property(x => x.DeviceCodeHash).HasMaxLength(64);
+            e.Property(x => x.UserCode).HasMaxLength(9);
+            e.Property(x => x.App).HasMaxLength(40);
+            e.Property(x => x.DeviceName).HasMaxLength(120);
         });
 
         b.Entity<StoredFile>().HasIndex(x => x.Token).IsUnique();

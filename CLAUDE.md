@@ -46,7 +46,7 @@ Test changes by **rebuilding the container and redeploying the stack**. Wait for
   JSON (also the catch-all 404, so the status-code page never re-executes into HTML). Errors: `ApiRequestException(status, code, message, problems, current)`.
 - **The app API** (`Api/AppApi.cs`, `/api/app/v1`, docs/APP-API.md): ThixBill opens MatBill as its library. Same keys, rate limit, filter and errors as `/api/v1`;
   the right `ApiClient.CanUseApp` (else `403 app_not_allowed`). `AppLibraryService` = the logic (testable without HTTP), `AppRecords.cs` = ThixBill's
-  library shapes (camelCase, enums by name: `AppApi.Json`). Records are known by `AppId` (`IAppRecord`: Customer, Product, Invoice, Quote,
+  library shapes (camelCase, enums by name: `AppApi.Json`). An app gets its key by the **sign-in in the browser** (`AppSignInService`, `device/start` + `device/poll` without a key, confirm page `/Admin/Api/Link` for administrators, `DeviceLink` keeps hashes only): one client per app and computer (`ApiClient.App`/`DeviceName`, app right only), a new sign-in replaces it; `DeviceSignInTests`. Records are known by `AppId` (`IAppRecord`: Customer, Product, Invoice, Quote,
   RecurringInvoice, Expense; uuid, unique over all rows, default `gen_random_uuid()`), the revision is `UpdateDate.Ticks`, the change feed is
   `GET /changes?since=<ticks>` (soft deletes and `DeletedDocument.AppId` as `deleted`). `AppApiTests`.
   `GET /Open/{kind}/{appId}` (kinds `invoice`, `quote`, `customer`, `expense`, `product`, `recurring`; `Services/AppRecordLinks.cs`, endpoint in Program.cs) is
