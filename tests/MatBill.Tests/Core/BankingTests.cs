@@ -7,13 +7,13 @@ public sealed class CsvStatementTests
 {
     // The export of a German savings bank: account lines above the header, semicolons, quotes, German numbers, Windows-1252.
     private const string Sparkasse = """
-        "Umsätze Girokonto";"DE12345678901234567890"
+        "Umsätze Girokonto";"DE40123456780000123456"
         "Zeitraum:";"01.10.2026 - 17.10.2026"
 
         "Auftragskonto";"Buchungstag";"Valutadatum";"Buchungstext";"Verwendungszweck";"Beguenstigter/Zahlungspflichtiger";"Kontonummer/IBAN";"BIC (SWIFT-Code)";"Betrag";"Waehrung";"Info"
-        "DE12345678901234567890";"15.10.26";"15.10.26";"GUTSCHR. UEBERWEISUNG";"Rechnung RE-2026-0004 vielen Dank";"Studio Nord GmbH";"DE44500105175407324931";"INGDDEFFXXX";"2.856,00";"EUR";"Umsatz gebucht"
-        "DE12345678901234567890";"14.10.26";"14.10.26";"FOLGELASTSCHRIFT";"EREF+TK-554210 MREF+M-1 SVWZ+Kundennr 1234 Rechnung TK-554210";"Telekom Deutschland GmbH";"DE89370400440532013000";"COBADEFFXXX";"-59,95";"EUR";"Umsatz gebucht"
-        "DE12345678901234567890";"14.10.26";"14.10.26";"KARTENZAHLUNG";"Café am Markt";"Café am Markt";"";"";"-12,49";"EUR";"Umsatz vorgemerkt"
+        "DE40123456780000123456";"15.10.26";"15.10.26";"GUTSCHR. UEBERWEISUNG";"Rechnung RE-2026-0004 vielen Dank";"Studio Nord GmbH";"DE55876543210000654321";"INGDDEFFXXX";"2.856,00";"EUR";"Umsatz gebucht"
+        "DE40123456780000123456";"14.10.26";"14.10.26";"FOLGELASTSCHRIFT";"EREF+TK-554210 MREF+M-1 SVWZ+Kundennr 1234 Rechnung TK-554210";"Funknetz Musterland GmbH";"DE89370400440532013000";"COBADEFFXXX";"-59,95";"EUR";"Umsatz gebucht"
+        "DE40123456780000123456";"14.10.26";"14.10.26";"KARTENZAHLUNG";"Café am Markt";"Café am Markt";"";"";"-12,49";"EUR";"Umsatz vorgemerkt"
         """;
 
     [Fact]
@@ -80,14 +80,14 @@ public sealed class BankFormatTests
         <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
           <BkToCstmrStmt>
             <Stmt>
-              <Acct><Id><IBAN>DE12345678901234567890</IBAN></Id></Acct>
+              <Acct><Id><IBAN>DE40123456780000123456</IBAN></Id></Acct>
               <Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">12873.40</Amt><CdtDbtInd>CRDT</CdtDbtInd><Dt><Dt>2026-10-17</Dt></Dt></Bal>
               <Ntry>
                 <Amt Ccy="EUR">2856.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts>
                 <BookgDt><Dt>2026-10-15</Dt></BookgDt><ValDt><Dt>2026-10-15</Dt></ValDt><AcctSvcrRef>2026101500001</AcctSvcrRef>
                 <NtryDtls><TxDtls>
                   <Refs><EndToEndId>NOTPROVIDED</EndToEndId></Refs>
-                  <RltdPties><Dbtr><Pty><Nm>Studio Nord GmbH</Nm></Pty></Dbtr><DbtrAcct><Id><IBAN>DE44500105175407324931</IBAN></Id></DbtrAcct></RltdPties>
+                  <RltdPties><Dbtr><Pty><Nm>Studio Nord GmbH</Nm></Pty></Dbtr><DbtrAcct><Id><IBAN>DE55876543210000654321</IBAN></Id></DbtrAcct></RltdPties>
                   <RmtInf><Ustrd>Rechnung RE-2026-0004</Ustrd></RmtInf>
                 </TxDtls></NtryDtls>
               </Ntry>
@@ -96,7 +96,7 @@ public sealed class BankFormatTests
                 <BookgDt><Dt>2026-10-14</Dt></BookgDt><AcctSvcrRef>2026101400007</AcctSvcrRef>
                 <NtryDtls><TxDtls>
                   <Refs><EndToEndId>TK-554210</EndToEndId></Refs>
-                  <RltdPties><Cdtr><Nm>Telekom Deutschland GmbH</Nm></Cdtr></RltdPties>
+                  <RltdPties><Cdtr><Nm>Funknetz Musterland GmbH</Nm></Cdtr></RltdPties>
                   <RmtInf><Ustrd>Kundennr 1234</Ustrd><Ustrd>Rechnung TK-554210</Ustrd></RmtInf>
                 </TxDtls></NtryDtls>
               </Ntry>
@@ -110,28 +110,28 @@ public sealed class BankFormatTests
     {
         Assert.Equal(StatementFormat.Camt, StatementFormats.Detect(Camt));
         var (lines, info) = CamtStatement.Read(Camt);
-        Assert.Equal("DE12345678901234567890", info.Iban);
+        Assert.Equal("DE40123456780000123456", info.Iban);
         Assert.Equal(12873.40m, info.Balance);
         Assert.Equal(2, lines.Count);
         Assert.Equal(2856m, lines[0].Amount);
         Assert.Equal("Studio Nord GmbH", lines[0].CounterpartyName);
-        Assert.Equal("DE44500105175407324931", lines[0].CounterpartyIban);
+        Assert.Equal("DE55876543210000654321", lines[0].CounterpartyIban);
         Assert.Null(lines[0].EndToEndId);
         Assert.Equal(-59.95m, lines[1].Amount);
-        Assert.Equal("Telekom Deutschland GmbH", lines[1].CounterpartyName);
+        Assert.Equal("Funknetz Musterland GmbH", lines[1].CounterpartyName);
         Assert.Equal("Kundennr 1234 Rechnung TK-554210", lines[1].Purpose);
         Assert.Equal("TK-554210", lines[1].EndToEndId);
     }
 
     private const string Mt940 = """
         :20:STARTUMS
-        :25:DE12345678901234567890
+        :25:DE40123456780000123456
         :28C:0
         :60F:C261001EUR10000,00
         :61:2610151015CR2856,00NTRFNONREF//2026101500001
-        :86:166?00GUTSCHR. UEBERWEISUNG?20SVWZ+Rechnung RE-2026-0004?21 vielen Dank?30INGDDEFFXXX?31DE44500105175407324931?32Studio Nord GmbH
+        :86:166?00GUTSCHR. UEBERWEISUNG?20SVWZ+Rechnung RE-2026-0004?21 vielen Dank?30INGDDEFFXXX?31DE55876543210000654321?32Studio Nord GmbH
         :61:2610141014DR59,95NDDTNONREF//2026101400007
-        :86:105?00FOLGELASTSCHRIFT?20EREF+TK-554210?21SVWZ+Rechnung TK-554210?32Telekom Deutschland?33GmbH
+        :86:105?00FOLGELASTSCHRIFT?20EREF+TK-554210?21SVWZ+Rechnung TK-554210?32Funknetz Musterland?33GmbH
         :62F:C261017EUR12796,05
         -
         """;
@@ -141,16 +141,16 @@ public sealed class BankFormatTests
     {
         Assert.Equal(StatementFormat.Mt940, StatementFormats.Detect(Mt940));
         var (lines, info) = Mt940Statement.Read(Mt940);
-        Assert.Equal("DE12345678901234567890", info.Iban);
+        Assert.Equal("DE40123456780000123456", info.Iban);
         Assert.Equal(12796.05m, info.Balance);
         Assert.Equal(2, lines.Count);
         Assert.Equal(2856m, lines[0].Amount);
         Assert.Equal(new DateOnly(2026, 10, 15), lines[0].BookingDate);
         Assert.Equal("Studio Nord GmbH", lines[0].CounterpartyName);
         Assert.Equal("Rechnung RE-2026-0004 vielen Dank", lines[0].Purpose);
-        Assert.Equal("DE44500105175407324931", lines[0].CounterpartyIban);
+        Assert.Equal("DE55876543210000654321", lines[0].CounterpartyIban);
         Assert.Equal(-59.95m, lines[1].Amount);
-        Assert.Equal("Telekom DeutschlandGmbH", lines[1].CounterpartyName);
+        Assert.Equal("Funknetz MusterlandGmbH", lines[1].CounterpartyName);
         Assert.Equal("TK-554210", lines[1].EndToEndId);
         Assert.Equal("2026101400007", lines[1].Reference);
     }
