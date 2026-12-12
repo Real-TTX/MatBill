@@ -135,6 +135,9 @@ public static class AppApi
             => Ok(await library.SetStatusAsync(id, (await BodyAsync<AppStatusInput>(http)).Status, http.RequestAborted)));
         api.MapPost("/documents/{id:guid}/invoice", async (Guid id, HttpContext http, AppLibraryService library) => Ok(await library.ToInvoiceAsync(id, http.RequestAborted)));
         api.MapPost("/documents/{id:guid}/sent", async (Guid id, HttpContext http, AppLibraryService library) => Ok(await library.MarkSentAsync(id, http.RequestAborted)));
+        api.MapGet("/mail", (MailService mail) => Ok(AppLibraryService.MailStatus(mail)));
+        api.MapPost("/documents/{id:guid}/mail", async (Guid id, HttpContext http, AppLibraryService library, MailService mail)
+            => Ok(await library.SendMailAsync(id, await BodyAsync<AppMailInput>(http, optional: true) ?? new AppMailInput(null, null, null, null), mail, http.RequestAborted)));
         api.MapGet("/documents/{id:guid}/pdf", async (Guid id, HttpContext http, AppLibraryService library) =>
         {
             var (bytes, name) = await library.PdfAsync(id, http.RequestAborted);

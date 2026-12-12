@@ -1,5 +1,6 @@
 @page
 @using MatBill.Configuration
+@using MatBill.Services
 @model MatBill.Pages.Admin.MailModel
 @{
     var security = new List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>
@@ -9,6 +10,18 @@
         new(L["Admin.Mail.Security.Ssl"], nameof(MailSecurity.SslOnConnect)),
         new(L["Admin.Mail.Security.None"], nameof(MailSecurity.None)),
     };
+    var routes = new List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>
+    {
+        new(L["Admin.Mail.Route.Auto"], nameof(MailRoute.Auto)),
+        new(L["Admin.Mail.Route.Smtp"], nameof(MailRoute.Smtp)),
+        new(L["Admin.Mail.Route.MatCloud"], nameof(MailRoute.MatCloud)),
+    };
+    var way = Model.Way switch
+    {
+        MailWay.Smtp => L["Admin.Mail.Way.Smtp"],
+        MailWay.MatCloud => L["Admin.Mail.Way.MatCloud"],
+        _ => L["Admin.Mail.Way.None"],
+    };
 }
 
 <form class="mat-form" method="post" asp-page-handler="" novalidate>
@@ -17,6 +30,13 @@
     {
         <div class="mat-alert mat-alert--@(Model.TestOk ? "success" : "danger")" role="status">@Ui.Icon(Model.TestOk ? "check-circle" : "alert")<div class="mat-alert__body">@Model.TestResult</div></div>
     }
+
+    <mb-card title="@L["Admin.Mail.Route"]" icon="send">
+        <p class="mat-muted">@way <a href="/Admin/MatCloud">@L["Shell.Nav.MatCloud"]</a></p>
+        <div class="mat-form__grid">
+            <mb-select for="Input.Route" label="@L["Admin.Mail.Route"]" items="routes" full="true" />
+        </div>
+    </mb-card>
 
     <mb-card title="@L["Admin.Mail.Server"]" icon="server">
         <div class="mat-form__grid">

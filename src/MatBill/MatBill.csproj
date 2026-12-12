@@ -27,6 +27,10 @@
     <!-- SMB client: the files of the invoices and backups on a NAS -->
     <PackageReference Include="SMBLibrary" Version="1.5.7.1" />
     <PackageReference Include="ZUGFeRD-csharp" Version="18.0.1" />
+    <!-- MatPlatform (a copy in MatPlatform/, MatDesign tools/matplatform-copy.js): MatBill uses its MatCloudConnection; the rest of the package compiles with these -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.13" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.13" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,98 @@
+@page
+@using MatBill.Services
+@using MatPlatform
+@model MatBill.Pages.Admin.MatCloudModel
+@{
+    var s = Model.Status;
+}
+
+<form class="mat-form" method="post" asp-page-handler="Connect" novalidate>
+    <mb-summary />
+
+    @if (!Model.Enabled)
+    {
+        <div class="mat-alert mat-alert--warning" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@L["Admin.MatCloud.NoData"]</div></div>
+    }
+
+    @if (s.State == MatCloudState.Pending)
+    {
+        <mb-card title="@L["Admin.MatCloud.Pending"]" icon="link">
+            <p>@L["Admin.MatCloud.Pending.Intro"]</p>
+            <p class="mb-link-code" data-reload-after="3">@s.Code</p>
+            <p class="mat-muted">@L["Admin.MatCloud.Pending.Expires", Fmt.Moment(s.ExpiresAt?.UtcDateTime)]</p>
+            <div class="mat-btn-row">
+                <a class="mat-btn mat-btn--primary" href="@s.VerificationUrl" target="_blank" rel="noopener">@Ui.Icon("external")<span>@L["Admin.MatCloud.Open"]</span></a>
+                <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Poll">@Ui.Icon("refresh")<span>@L["Admin.MatCloud.Poll"]</span></button>
+                <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Cancel">@Ui.Icon("x")<span>@L["Common.Cancel"]</span></button>
+            </div>
+        </mb-card>
+    }
+    else if (s.State is MatCloudState.Connected or MatCloudState.Lost)
+    {
+        @if (s.State == MatCloudState.Lost)
+        {
+            <div class="mat-alert mat-alert--danger" role="status">@Ui.Icon("alert")<div class="mat-alert__body"><strong>@L["Admin.MatCloud.Lost"]</strong> @s.Message</div></div>
+        }
+        else if (Model.Problem is not null)
+        {
+            <div class="mat-alert mat-alert--warning" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@Model.Problem</div></div>
+        }
+
+        <mb-card title="@L["Admin.MatCloud.Connection"]" icon="cloud">
+            <dl class="mat-kv">
+                <dt>@L["Admin.MatCloud.Server"]</dt><dd>@s.Server?.TrimEnd('/')</dd>
+                <dt>@L["Admin.MatCloud.Account"]</dt><dd>@(string.IsNullOrEmpty(s.DisplayName) ? s.UserName : $"{s.DisplayName} ({s.UserName})")</dd>
+                <dt>@L["Admin.MatCloud.Device"]</dt><dd>@s.DeviceName</dd>
+                <dt>@L["Admin.MatCloud.Since"]</dt><dd>@Fmt.Moment(s.Since?.UtcDateTime)</dd>
+            </dl>
+        </mb-card>
+
+        @if (s.IsConnected)
+        {
+            <mb-card title="@L["Admin.MatCloud.Mail"]" icon="mail">
+                @if (Model.Mail is { Available: true } m)
+                {
+                    <p>@L["Admin.MatCloud.Mail.Available", m.SenderAddress ?? "", m.SentToday, m.DailyLimit]</p>
+                }
+                else if (Model.Mail is { } off)
+                {
+                    <p>@L["Admin.MatCloud.Mail.Off"] @off.Note</p>
+                }
+                <p class="mat-muted">@(Model.Way == MailWay.MatCloud ? L["Admin.MatCloud.Mail.UsedNow"] : L["Admin.MatCloud.Mail.NotUsed"]) <a href="/Admin/Mail">@L["Admin.MatCloud.Mail.Settings"]</a></p>
+            </mb-card>
+
+            <mb-card title="@L["Admin.MatCloud.Backups"]" icon="archive">
+                @if (Model.Backups is { } b)
+                {
+                    <p>@L["Admin.MatCloud.Backups.Count", b.Items.Count, Fmt.FileSize(b.UsedBytes), b.QuotaBytes is { } q ? Fmt.FileSize(q) : "–"]</p>
+                }
+                <p class="mat-muted">@L["Admin.MatCloud.Backups.Hint"] <a href="/Admin/Backup/Targets">@L["Shell.Nav.BackupTargets"]</a></p>
+            </mb-card>
+        }
+
+        <div class="mat-btn-row">
+            @if (s.State == MatCloudState.Lost)
+            {
+                <button type="submit" class="mat-btn mat-btn--primary" name="Server" value="@s.Server">@Ui.Icon("link")<span>@L["Admin.MatCloud.Reconnect"]</span></button>
+            }
+            <button type="submit" class="mat-btn mat-btn--danger" asp-page-handler="Disconnect" data-confirm="@L["Admin.MatCloud.Disconnect.Confirm"]">@Ui.Icon("x")<span>@L["Admin.MatCloud.Disconnect"]</span></button>
+        </div>
+    }
+    else
+    {
+        @if (!string.IsNullOrEmpty(s.Message))
+        {
+            <div class="mat-alert mat-alert--warning" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@s.Message</div></div>
+        }
+
+        <mb-card title="@L["Admin.MatCloud.Connect.Title"]" icon="cloud">
+            <p class="mat-muted">@L["Admin.MatCloud.Connect.Intro"]</p>
+            <div class="mat-form__grid">
+                <mb-input for="Server" label="@L["Admin.MatCloud.Server"]" type="url" placeholder="https://matcloud.info" autocomplete="off" full="true" />
+            </div>
+            <div class="mat-btn-row">
+                <button type="submit" class="mat-btn mat-btn--primary" disabled="@(!Model.Enabled)">@Ui.Icon("link")<span>@L["Admin.MatCloud.Connect"]</span></button>
+            </div>
+        </mb-card>
+    }
+</form>

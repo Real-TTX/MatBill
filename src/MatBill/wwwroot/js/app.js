@@ -196,6 +196,12 @@
   setInterval(refreshBell, 120000);
   doc.addEventListener('visibilitychange', function () { if (!doc.hidden) { refreshBell(); } });
 
+  // A page that waits for something elsewhere (the code of MatCloud waiting for its confirmation) looks again after a few seconds, unless a field has the focus.
+  var reload = $('[data-reload-after]');
+  if (reload) {
+    setTimeout(function () { if (!doc.activeElement || doc.activeElement === doc.body) { location.reload(); } }, (parseInt(reload.getAttribute('data-reload-after'), 10) || 3) * 1000);
+  }
+
   // ================================================================================================ small helpers of forms
 
   // <select data-submit-on-change> sends its form when it changes.

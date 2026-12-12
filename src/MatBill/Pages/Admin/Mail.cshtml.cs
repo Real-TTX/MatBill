@@ -10,6 +10,8 @@ public sealed class MailModel(ConfigStore config, SecretProtector secrets, MailS
 {
     public sealed class InputModel
     {
+        public MailRoute Route { get; set; } = MailRoute.Auto;
+
         public string? Host { get; set; }
 
         [Range(1, 65535, ErrorMessage = "Admin.Mail.Port.Range")]
@@ -49,6 +51,9 @@ public sealed class MailModel(ConfigStore config, SecretProtector secrets, MailS
 
     public string? TestResult { get; private set; }
 
+    /// <summary>Where a mail goes with the saved settings (the sentence above the form).</summary>
+    public MailWay Way => mail.Way;
+
     public bool TestOk { get; private set; }
 
     public void OnGet()
@@ -56,7 +61,7 @@ public sealed class MailModel(ConfigStore config, SecretProtector secrets, MailS
         var m = config.Current.Mail;
         Input = new InputModel
         {
-            Host = m.Host, Port = m.Port, Security = m.Security, UserName = m.UserName, FromAddress = m.FromAddress, FromName = m.FromName, Bcc = m.Bcc, Subject = m.Subject, Body = m.Body, QuoteSubject = m.QuoteSubject, QuoteBody = m.QuoteBody,
+            Route = m.Route, Host = m.Host, Port = m.Port, Security = m.Security, UserName = m.UserName, FromAddress = m.FromAddress, FromName = m.FromName, Bcc = m.Bcc, Subject = m.Subject, Body = m.Body, QuoteSubject = m.QuoteSubject, QuoteBody = m.QuoteBody,
         };
         TestTo = current.IsAuthenticated ? User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value : null;
         Prepare();
@@ -107,6 +112,7 @@ public sealed class MailModel(ConfigStore config, SecretProtector secrets, MailS
     {
         config.Update(c =>
         {
+            c.Mail.Route = Enum.IsDefined(Input.Route) ? Input.Route : MailRoute.Auto;
             c.Mail.Host = Input.Host?.Trim() ?? "";
             c.Mail.Port = Input.Port;
             c.Mail.Security = Input.Security;

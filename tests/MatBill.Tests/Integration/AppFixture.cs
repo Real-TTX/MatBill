@@ -3,7 +3,10 @@ using MatBill.Data;
 using MatBill.Data.Entities;
 using MatBill.Services;
 using MatBill.Services.Auth;
+using MatPlatform;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -42,6 +45,12 @@ public sealed class AppFixture : WebApplicationFactory<Program>, IAsyncLifetime
         Environment.SetEnvironmentVariable("MATBILL__Database__Database", DatabaseName);
         return base.CreateHost(builder);
     }
+
+    /// <summary>The MatCloud this application talks to (in memory): MatPlatform's MatCloudConnection reaches it through its named HttpClient.</summary>
+    public FakeMatCloud Cloud { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+        => builder.ConfigureTestServices(services => services.AddHttpClient(MatCloudConnection.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Cloud));
 
     public Task InitializeAsync() => Task.CompletedTask;
 

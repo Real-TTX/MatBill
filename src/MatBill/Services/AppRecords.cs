@@ -484,4 +484,10 @@ public sealed record AppCancelled(AppDocument Cancelled, AppDocument Cancellatio
 
 public sealed record AppCancelInput(string? Reason);
 
+/// <summary>Whether MatBill sends mail and how (<c>smtp</c>: its own mail server, <c>matcloud</c>: through MatCloud, <c>none</c>).</summary>
+public sealed record AppMailStatus(bool Available, string Via);
+
+/// <summary>A mail of an issued document through MatBill: empty subject or text take the texts of MatBill's settings (the same as its send page).</summary>
+public sealed record AppMailInput(string? To, string? Cc, string? Subject, string? Text);
+
 public sealed record AppStatusInput(AppDocumentStatus? Status);

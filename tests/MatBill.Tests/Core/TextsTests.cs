@@ -15,6 +15,8 @@ public sealed partial class TextsTests
         "Services/InvoicePdf.cs", "Services/InvoiceDocument.cs", "Services/DocumentTextPresets.cs", "Services/EInvoice.cs", "Services/ExportService.cs", "Services/DemoData.cs",
         "Services/MailService.cs", "Configuration/AppConfig.cs", "Pages/Shared/_DocumentView.cshtml", "Pages/Shared/_DocumentLine.cshtml",
         "Pages/Shared/_DocumentEditor.cshtml", "Pages/Shared/SampleDocument.cs", "Services/AppRecords.cs", "Data/Migrations/", "Resources/Texts/", "wwwroot/ui/",
+        // A copy of MatDesign (tools/matplatform-copy.js, never edited here): its messages are German like the MatCloud answers they pass on.
+        "MatPlatform/",
     ];
 
     [Fact]

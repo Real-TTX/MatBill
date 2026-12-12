@@ -38,6 +38,9 @@ public sealed class SendModel(QuoteService quotes, MailService mail, ICurrentUse
 
     public bool Configured => mail.IsConfigured;
 
+    /// <summary>Where the mail goes (the page says it: MatDesign docs/CLOUD.md section 3).</summary>
+    public MailWay Way => mail.Way;
+
     public bool IsAdmin => current.IsAdmin;
 
     public async Task<IActionResult> OnGetAsync()

@@ -219,9 +219,23 @@ public enum MailSecurity
     None,
 }
 
+/// <summary>How MatBill sends its mails (MatDesign docs/CLOUD.md section 3: its own SMTP first, then MatCloud).</summary>
+public enum MailRoute
+{
+    /// <summary>The own SMTP server when it is set up, else MatCloud when MatBill is connected.</summary>
+    Auto,
+    /// <summary>Always the own SMTP server.</summary>
+    Smtp,
+    /// <summary>Always MatCloud (from the cloud's sender address with the company as name, replies to the company's address).</summary>
+    MatCloud,
+}
+
 /// <summary>The mail server that sends invoices, and the text of the mail. <c>{Number}</c>, <c>{Customer}</c>, <c>{Amount}</c>, <c>{DueDate}</c> and <c>{Company}</c> are filled in.</summary>
 public sealed class MailConfig
 {
+    /// <summary>Which way mails go (<see cref="MailRoute"/>).</summary>
+    public MailRoute Route { get; set; } = MailRoute.Auto;
+
     public string Host { get; set; } = "";
 
     public int Port { get; set; } = 587;

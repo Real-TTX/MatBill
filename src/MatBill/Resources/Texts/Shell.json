@@ -68,5 +68,6 @@
   "Shell.User.Security": { "en": "Security", "de": "Sicherheit" },
   "Shell.User.Notifications": { "en": "Notifications", "de": "Benachrichtigungen" },
   "Shell.User.Logout": { "en": "Sign out", "de": "Abmelden" },
-  "Shell.Nav.Paper": { "en": "MatPaper", "de": "MatPaper" }
+  "Shell.Nav.Paper": { "en": "MatPaper", "de": "MatPaper" },
+  "Shell.Nav.MatCloud": { "en": "MatCloud", "de": "MatCloud" }
 }

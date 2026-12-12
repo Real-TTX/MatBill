@@ -613,6 +613,49 @@ public sealed class AppLibraryService(MbDbContext db, ConfigStore config, Invoic
         return await DocumentAsync(id, ct);
     }
 
+    /// <summary>Whether MatBill can send mail now, and which way (<see cref="MailService.Way"/>).</summary>
+    public static AppMailStatus MailStatus(MailService mail) => new(mail.Way != MailWay.None, mail.Way.ToString().ToLowerInvariant());
+
+    /// <summary>
+    /// Sends an issued invoice or quote with its stored PDF through MatBill (MatDesign docs/CLOUD.md section 3: ThixBill sends through the server of its library), with the
+    /// same service as the send page: the attempt is in the invoice's history and the activity log, the document counts as sent. Empty subject or text take the
+    /// texts of the settings; an empty address takes the address of the document.
+    /// </summary>
+    public async Task<AppDocument> SendMailAsync(Guid id, AppMailInput input, MailService mail, CancellationToken ct = default)
+    {
+        var (invoice, quote) = await FindDocumentAsync(id, ct);
+        if (invoice?.IsDraft == true || quote?.IsDraft == true)
+        {
+            throw new ApiRequestException(409, "not_issued", "A draft is not sent: issue it first.");
+        }
+
+        if (mail.Way == MailWay.None)
+        {
+            throw new ApiRequestException(503, "mail_unavailable", "MatBill sends no mail: neither a mail server nor MatCloud is set up.");
+        }
+
+        var standard = invoice is not null ? mail.DefaultMail(invoice) : mail.DefaultMail(quote!);
+        var message = new InvoiceMail(
+            string.IsNullOrWhiteSpace(input.To) ? standard.To : input.To.Trim(),
+            string.IsNullOrWhiteSpace(input.Cc) ? null : input.Cc.Trim(),
+            string.IsNullOrWhiteSpace(input.Subject) ? standard.Subject : input.Subject.Trim(),
+            string.IsNullOrWhiteSpace(input.Text) ? standard.Body : input.Text);
+        if (string.IsNullOrWhiteSpace(message.To))
+        {
+            throw new ApiRequestException(422, "no_address", "The document has no mail address: send one in to.");
+        }
+
+        var error = invoice is not null
+            ? await mail.SendAsync(invoice, message, automatic: false, ct)
+            : await mail.SendAsync(quote!, message, await quotes.PdfAsync(quote!, ct), ct);
+        if (error is not null)
+        {
+            throw new ApiRequestException(502, "send_failed", error);
+        }
+
+        return await DocumentAsync(id, ct);
+    }
+
     /// <summary>The stored PDF of an issued document (it never changes), a fresh one with the stamp ENTWURF of a draft.</summary>
     public async Task<(byte[] Bytes, string Name)> PdfAsync(Guid id, CancellationToken ct = default)
     {

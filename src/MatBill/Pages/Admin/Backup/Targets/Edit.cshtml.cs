@@ -146,7 +146,7 @@ public sealed class EditModel(MbDbContext db, SecretProtector secrets, BackupSto
 
     private void Validate()
     {
-        if (Input.Kind == BackupTargetKind.Local)
+        if (Input.Kind is BackupTargetKind.Local or BackupTargetKind.MatCloud)
         {
             return;
         }
@@ -166,8 +166,8 @@ public sealed class EditModel(MbDbContext db, SecretProtector secrets, BackupSto
     {
         target.Name = Input.Name?.Trim() ?? "";
         target.Kind = Input.Kind;
-        target.Path = (Input.Path ?? "").Trim();
-        if (Input.Kind == BackupTargetKind.Local)
+        target.Path = Input.Kind == BackupTargetKind.MatCloud ? "" : (Input.Path ?? "").Trim();
+        if (Input.Kind is BackupTargetKind.Local or BackupTargetKind.MatCloud)
         {
             return;
         }

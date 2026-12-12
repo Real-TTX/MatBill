@@ -46,6 +46,7 @@
   "Billing.Mail.NoAddress": { "en": "The customer has no email address.", "de": "Der Kunde hat keine E-Mail-Adresse." },
   "Billing.Mail.NotConfigured": { "en": "No mail server is set up (Settings > Email).", "de": "Es ist kein Mailserver eingerichtet (Einstellungen > E-Mail)." },
   "Billing.Mail.AuthFailed": { "en": "The mail server refused the sign-in. Check the user name and password.", "de": "Der Mailserver hat die Anmeldung abgelehnt. Prüfe Benutzername und Passwort." },
+  "Billing.Mail.Cloud": { "en": "MatCloud did not send it: {0}", "de": "MatCloud hat nicht gesendet: {0}" },
   "Billing.Mail.Refused": { "en": "The mail server refused: {0}", "de": "Der Mailserver hat abgelehnt: {0}" },
   "Billing.Mail.Unexpected": { "en": "The mail server gave an unexpected answer.", "de": "Der Mailserver hat unerwartet geantwortet." },
   "Billing.Mail.Unreachable": { "en": "The mail server cannot be reached. Check the server and port.", "de": "Der Mailserver ist nicht erreichbar. Prüfe Server und Port." },

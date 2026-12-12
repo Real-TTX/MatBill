@@ -43,6 +43,7 @@
 
   "Labels.BackupTarget.Smb": { "en": "NAS (SMB share)", "de": "NAS (SMB-Freigabe)" },
   "Labels.BackupTarget.Folder": { "en": "Folder on the server", "de": "Ordner auf dem Server" },
+  "Labels.BackupTarget.MatCloud": { "en": "MatCloud", "de": "MatCloud" },
 
   "Labels.Schedule.Hourly": { "en": "Hourly", "de": "Stündlich" },
   "Labels.Schedule.Daily": { "en": "Daily", "de": "Täglich" },

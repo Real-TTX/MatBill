@@ -24,9 +24,12 @@ public enum BackupTargetKind
 {
     Local,
     Smb,
+
+    /// <summary>The account of MatCloud MatBill is connected with (Settings > MatCloud): no settings of its own.</summary>
+    MatCloud,
 }
 
-/// <summary>Where backups go: a folder on the server (outside the data volume) or a share on a NAS.</summary>
+/// <summary>Where backups go: a folder on the server (outside the data volume), a share on a NAS or MatCloud.</summary>
 public class BackupTarget : AuditedEntity
 {
     public string Name { get; set; } = "";

@@ -10,6 +10,7 @@ using MatBill.Services.Auth;
 using MatBill.Services.Backup;
 using MatBill.Storage;
 using MatBill.UiKit;
+using MatPlatform;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -83,6 +84,15 @@ builder.Services.AddScoped<TestInvoiceService>();
 builder.Services.AddScoped<LegacyImportService>();
 builder.Services.AddScoped<RecurringService>();
 builder.Services.AddScoped<MailService>();
+// MatCloud (MatDesign docs/CLOUD.md section 4, MatPlatform's MatCloudConnection): mail and backups through one account of MatCloud, connected under Settings > MatCloud.
+builder.Services.AddMatCloudConnection(o =>
+{
+    o.App = "matbill";
+    o.AppName = "MatBill";
+    o.AppVersion = MatBill.UiKit.AppVersion.Current;
+    o.DataDirectory = dataDir;
+    o.PublicUrl = config.Current.Server.PublicUrl;
+});
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<QuoteService>();
 builder.Services.AddScoped<ExpenseService>();

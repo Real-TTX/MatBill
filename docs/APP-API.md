@@ -76,6 +76,8 @@ Base address `https://<matbill>/api/app/v1`.
 | `POST /documents/{id}/status` `{ "status": "Accepted" \| "Declined" \| "Open" }` | the answer to an issued quote (`Open` takes an answer back) → the document |
 | `POST /documents/{id}/invoice` | a draft invoice from an issued quote (once: `409 already_invoiced`; the quote becomes `Invoiced`) → the invoice |
 | `POST /documents/{id}/sent` | notes that an issued document was sent (`409 not_issued` for a draft) → the document |
+| `GET /mail` | `{ "available": true, "via": "smtp" \| "matcloud" \| "none" }`: whether MatBill sends mail now, and which way (Settings › Email: its own mail server, else MatCloud) |
+| `POST /documents/{id}/mail` `{ "to"?, "cc"?, "subject"?, "text"? }` | sends an issued invoice or quote with its stored PDF through MatBill (MatDesign docs/CLOUD.md section 3: ThixBill sends through the server of its library), with the service of the send page: the attempt is in the history of the invoice and the activity log, the document counts as sent. Empty fields take the address of the document and the texts of the settings → the document. `409 not_issued` for a draft, `422 no_address`, `503 mail_unavailable` when nothing is set up, `502 send_failed` with the reason in words (of the mail server or of MatCloud) |
 | `GET /documents/{id}/pdf` | the stored PDF of an issued document; of a draft a fresh one with the stamp ENTWURF |
 | `PUT /recurring/{id}` · `DELETE /recurring/{id}` | the template of a series (MatBill runs it) → the series; delete removes it (its invoices stay) |
 | `PUT /expenses/{id}` · `DELETE /expenses/{id}` | expenses (a delete opens a bank transaction that paid it again, as the page does) |

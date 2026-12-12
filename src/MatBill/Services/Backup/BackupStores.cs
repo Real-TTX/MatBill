@@ -2,6 +2,7 @@ using MatBill.Configuration;
 using MatBill.Data.Entities;
 using MatBill.Localization;
 using MatBill.Storage;
+using MatPlatform;
 
 namespace MatBill.Services.Backup;
 
@@ -104,6 +105,83 @@ public sealed class SmbBackupStore(SmbShare share) : IBackupStore
         => BackupNames.IsBackup(name) && name == Path.GetFileName(name) ? name : throw new InvalidOperationException(Text.T("Backup.Service.NotABackupName"));
 }
 
+/// <summary>
+/// MatCloud (contract 1.29.0 "Backups", through MatPlatform's <see cref="MatCloudConnection"/>): the backups of MatBill in the connected account, of every MatBill
+/// connected to it (a new server restores the old one's). Names are the files' names; MatCloud keeps the last 10 of this instance, and only the backups of this
+/// instance are ever deleted here. A refusal of MatCloud becomes a <see cref="StorageException"/> with its message, like a NAS that refuses.
+/// </summary>
+public sealed class MatCloudBackupStore(MatCloudConnection cloud) : IBackupStore
+{
+    public async Task<IReadOnlyList<BackupFileInfo>> ListAsync(CancellationToken ct = default)
+        => [.. (await Items(ct)).Where(b => BackupNames.IsBackup(b.Name)).Select(b => new BackupFileInfo(b.Name, b.CreatedAt.UtcDateTime, b.Size))];
+
+    public Task WriteAsync(string name, Stream content, CancellationToken ct = default)
+        => Call(() => cloud.UploadBackupAsync(Checked(name), content, keep: 10, encrypted: BackupNames.IsEncrypted(name), ct));
+
+    public async Task<Stream> OpenReadAsync(string name, CancellationToken ct = default)
+    {
+        var item = (await Items(ct)).Where(b => b.Name == Checked(name)).OrderByDescending(b => b.OwnDevice).ThenByDescending(b => b.CreatedAt).FirstOrDefault()
+            ?? throw new StorageException(Text.T("Backup.Store.CloudMissing", name));
+        var temp = new FileStream(Path.Combine(Path.GetTempPath(), "mb-cloud-" + Guid.NewGuid().ToString("N")), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose);
+        try
+        {
+            await Call(() => cloud.DownloadBackupAsync(item.Id, temp, ct));
+            temp.Position = 0;
+            return temp;
+        }
+        catch
+        {
+            await temp.DisposeAsync();
+            throw;
+        }
+    }
+
+    public async Task DeleteAsync(string name, CancellationToken ct = default)
+    {
+        foreach (var item in (await Items(ct)).Where(b => b.Name == Checked(name) && b.OwnDevice))
+        {
+            await Call(() => cloud.DeleteBackupAsync(item.Id, ct));
+        }
+    }
+
+    public async Task<(bool Ok, string Message)> CheckAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var list = await cloud.ListBackupsAsync(ct);
+            var status = await cloud.GetStatusAsync(ct);
+            return (true, Text.T("Backup.Store.CloudOk", status.Server?.TrimEnd('/') ?? "", status.UserName ?? "",
+                list.QuotaBytes is { } quota ? Fmt.FileSize(Math.Max(0, quota - list.UsedBytes)) : "–"));
+        }
+        catch (MatCloudException ex)
+        {
+            return (false, ex.Message);
+        }
+    }
+
+    private async Task<IReadOnlyList<MatCloudBackup>> Items(CancellationToken ct)
+    {
+        MatCloudBackupList? list = null;
+        await Call(async () => list = await cloud.ListBackupsAsync(ct));
+        return list!.Items;
+    }
+
+    private static async Task Call(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (MatCloudException ex)
+        {
+            throw new StorageException(ex.Message, ex);
+        }
+    }
+
+    private static string Checked(string name)
+        => BackupNames.IsBackup(name) && name == Path.GetFileName(name) ? name : throw new InvalidOperationException(Text.T("Backup.Service.NotABackupName"));
+}
+
 /// <summary>File names of backups: <c>matbill-{plan}-{yyyyMMdd-HHmmss}.mbbackup</c>, with <c>.enc</c> added when the file is encrypted.</summary>
 public static class BackupNames
 {
@@ -143,11 +221,14 @@ public static class BackupNames
 }
 
 /// <summary>Makes the store of a target (the settings of a <see cref="BackupTarget"/>).</summary>
-public sealed class BackupStoreFactory(ConfigStore config, SecretProtector secrets)
+public sealed class BackupStoreFactory(ConfigStore config, SecretProtector secrets, MatCloudConnection cloud)
 {
-    public IBackupStore Create(BackupTarget target) => target.Kind == BackupTargetKind.Local
-        ? new LocalBackupStore(LocalFolder(target.Path))
-        : new SmbBackupStore(new SmbShare(new SmbOptions(target.Host ?? "", target.Share ?? "", target.Path, target.Domain, target.UserName, secrets.Unprotect(target.PasswordProtected))));
+    public IBackupStore Create(BackupTarget target) => target.Kind switch
+    {
+        BackupTargetKind.Local => new LocalBackupStore(LocalFolder(target.Path)),
+        BackupTargetKind.MatCloud => new MatCloudBackupStore(cloud),
+        _ => new SmbBackupStore(new SmbShare(new SmbOptions(target.Host ?? "", target.Share ?? "", target.Path, target.Domain, target.UserName, secrets.Unprotect(target.PasswordProtected)))),
+    };
 
     /// <summary>A relative folder is inside the data volume, so that "backups" ends up in the volume and not somewhere in the container.</summary>
     private string LocalFolder(string path) => Path.IsPathRooted(path) ? path : Path.Combine(config.DataDir, string.IsNullOrWhiteSpace(path) ? "backups" : path);

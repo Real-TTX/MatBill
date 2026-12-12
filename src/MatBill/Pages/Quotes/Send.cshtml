@@ -27,6 +27,10 @@
     <input type="hidden" name="Id" value="@Model.Id" />
     <mb-summary title="@L["Quotes.Send.NotSent"]" />
     <mb-card title="@L["Common.Email"]" icon="mail">
+        @if (Model.Configured)
+        {
+            <p class="mat-muted">@(Model.Way == MatBill.Services.MailWay.MatCloud ? L["Admin.Mail.Way.MatCloud"] : L["Admin.Mail.Way.Smtp"])</p>
+        }
         <div class="mat-form__grid">
             <mb-input for="Input.To" label="@L["Quotes.Send.To"]" type="text" inputmode="email" required="true" full="true" hint="@L["Quotes.Send.To.Hint"]" autocomplete="off" />
             <mb-input for="Input.Cc" label="@L["Quotes.Send.Cc"]" type="text" inputmode="email" full="true" autocomplete="off" />

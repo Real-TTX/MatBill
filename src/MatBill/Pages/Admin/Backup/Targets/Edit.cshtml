@@ -5,6 +5,7 @@
     {
         new(L["Backup.Target.Kind.Smb"], nameof(BackupTargetKind.Smb)),
         new(L["Backup.Target.Kind.Local"], nameof(BackupTargetKind.Local)),
+        new(L["Backup.Target.Kind.MatCloud"], nameof(BackupTargetKind.MatCloud)),
     };
 }
 
@@ -22,7 +23,8 @@
             <mb-select for="Input.Kind" label="@L["Backup.Target.Kind"]" items="kinds" />
             <mb-input for="Input.Host" label="@L["Backup.Target.Host"]" hint="@L["Backup.Target.Host.Hint"]" show-if="Input.Kind" show-value="Smb" />
             <mb-input for="Input.Share" label="@L["Backup.Target.Share"]" hint="@L["Backup.Target.Share.Hint"]" show-if="Input.Kind" show-value="Smb" />
-            <mb-input for="Input.Path" label="@L["Backup.Target.Folder"]" full="true" hint="@L["Backup.Target.Path.Hint"]" />
+            <mb-input for="Input.Path" label="@L["Backup.Target.Folder"]" full="true" hint="@L["Backup.Target.Path.Hint"]" show-if="Input.Kind" show-value="Smb,Local" />
+            <p class="mat-hint mat-form__full" data-show-if="Input.Kind" data-show-value="MatCloud">@Html.Raw(L["Backup.Target.MatCloud.Hint", "<a href=\"/Admin/MatCloud\">" + L["Shell.Nav.MatCloud"].Value + "</a>"].Value)</p>
             <mb-input for="Input.Domain" label="@L["Backup.Target.Domain"]" autocomplete="off" show-if="Input.Kind" show-value="Smb" />
             <mb-input for="Input.UserName" label="@L["Backup.Target.User"]" autocomplete="off" show-if="Input.Kind" show-value="Smb" />
             <mb-input for="Input.Password" label="@L["Backup.Password"]" type="password" autocomplete="new-password" show-if="Input.Kind" show-value="Smb" hint="@(Model.HasPassword ? L["Backup.KeepPassword"] : L["Backup.Target.Password.Hint"])" />

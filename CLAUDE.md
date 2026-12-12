@@ -115,6 +115,11 @@ Test changes by **rebuilding the container and redeploying the stack**. Wait for
   on failure it falls back to a plain PDF and logs. `EInvoice.Read` reads an XML or a PDF with embedded XML (PdfPig) back into an expense draft.
 - **Quotes** have their own number range (`quote`) and become an invoice draft (`QuoteService.ToInvoiceAsync`, once). **Expenses**: one per uploaded file
   (`ExpenseService.CreateFromFilesAsync`), `NeedsReview` unless read from an e-invoice; amounts via `ExpenseService.Amounts(net, gross, rate)`.
+- **MatCloud** (MatDesign docs/CLOUD.md section 4; MatPlatform 2.7.0 is copied into `src/MatBill/MatPlatform` with `tools/matplatform-copy.js`, never edit it; only its `MatCloudConnection` is used, registered in Program.cs as the app `matbill`):
+  page `/Admin/MatCloud` (connect with a code that an account confirms in MatCloud, `data-reload-after` while it waits, Trennen; the token in `/data/matplatform/matcloud.json`, protected).
+  **Mail**: `MailConfig.Route` (Auto = own SMTP when set up, else MatCloud; Smtp; MatCloud), `MailService.Way`/`WayOf`; `DeliverAsync` hands the MimeMessage to MatCloud as `MatCloudMail` (`ToCloud`: From name = sender name, Reply-To = the company's address, the PDF as attachment); the send pages say which way.
+  **Backups**: `BackupTargetKind.MatCloud` → `MatCloudBackupStore` (names = file names, keep 10, `encrypted` from the name, deletes only its own device's backups, a refusal is a `StorageException`).
+  **App API**: `GET /mail`, `POST /documents/{id}/mail` (ThixBill sends through MatBill). Tests: `MatCloudTests` against `FakeMatCloud` (the named HttpClient of the connection in `AppFixture`).
 - **Receipts from MatPaper** (`Services/Paper`: `PaperClient` = MatPaper's `/api/v1` with a personal key `mp_…`, `PaperSyncService` = the rules, `PaperScheduler`
   every `PaperConfig.SyncHours`; page `/Admin/Paper`, config `PaperConfig` with the key protected): documents with ALL the tags (optionally one type, only
   confirmed ones by default) are kept in step as expenses, `ImportSource` = `matpaper`, `ImportRef` = the document id. **Never delete because of MatPaper.**

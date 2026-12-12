@@ -92,7 +92,7 @@ public static class Labels
 
     public static string Of(BackupScope s) => Text.T(s == BackupScope.SystemOnly ? "Labels.BackupScope.SystemOnly" : "Labels.BackupScope.All");
 
-    public static string Of(BackupTargetKind k) => Text.T(k == BackupTargetKind.Smb ? "Labels.BackupTarget.Smb" : "Labels.BackupTarget.Folder");
+    public static string Of(BackupTargetKind k) => Text.T(k switch { BackupTargetKind.Smb => "Labels.BackupTarget.Smb", BackupTargetKind.MatCloud => "Labels.BackupTarget.MatCloud", _ => "Labels.BackupTarget.Folder" });
 
     public static string Of(ScheduleKind k) => k switch
     {

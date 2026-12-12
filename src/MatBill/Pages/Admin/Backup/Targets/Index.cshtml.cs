@@ -15,9 +15,12 @@ public sealed class IndexModel(MbDbContext db) : PageModelBase
 
     public TableModel Table { get; private set; } = null!;
 
-    public static string Where(BackupTarget t) => t.Kind == BackupTargetKind.Local
-        ? (string.IsNullOrWhiteSpace(t.Path) ? "Volume: backups" : t.Path)
-        : $"\\\\{t.Host}\\{t.Share}\\{t.Path}".TrimEnd('\\');
+    public static string Where(BackupTarget t) => t.Kind switch
+    {
+        BackupTargetKind.Local => string.IsNullOrWhiteSpace(t.Path) ? "Volume: backups" : t.Path,
+        BackupTargetKind.MatCloud => "MatCloud",
+        _ => $"\\\\{t.Host}\\{t.Share}\\{t.Path}".TrimEnd('\\'),
+    };
 
     public async Task OnGetAsync()
     {
@@ -48,7 +51,7 @@ public sealed class IndexModel(MbDbContext db) : PageModelBase
         Pager = result.Pager;
         Table = TableModel.Of("target-table", L["Backup.Targets.Title"], result.Items,
         [
-            (new TableColumn(L["Common.Name"]), t => Ui.NameWithSub(t.Name, $"/Admin/Backup/Targets/Edit?id={t.Id}", t.Kind == BackupTargetKind.Local ? L["Backup.Target.Folder"].Value : L["Backup.Target.Nas"].Value)),
+            (new TableColumn(L["Common.Name"]), t => Ui.NameWithSub(t.Name, $"/Admin/Backup/Targets/Edit?id={t.Id}", t.Kind switch { BackupTargetKind.Local => L["Backup.Target.Folder"].Value, BackupTargetKind.MatCloud => L["Shell.Nav.MatCloud"].Value, _ => L["Backup.Target.Nas"].Value })),
             (new TableColumn(L["Backup.Targets.Col.Location"], Mono: true, HideOnPhone: true), t => Ui.Text(Where(t))),
         ],
         t => [new RowAction("edit", L["Common.Edit"].Value, $"/Admin/Backup/Targets/Edit?id={t.Id}")]);
