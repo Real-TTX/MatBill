@@ -9,9 +9,18 @@
     var receiptLabel = L["Expenses.Edit.Receipt"].Value;
 }
 
-@if (e?.NeedsReview == true)
+@if (e is { ImportGoneDate: { } goneSince, NeedsReview: true })
 {
-    <div class="mat-alert mat-alert--warning" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@L["Expenses.Edit.Review.Intro"] @(e.FromEInvoice ? L["Expenses.Edit.Review.FromEInvoice"] : L["Expenses.Edit.Review.Guessed"]) @L["Expenses.Edit.Review.Next"]</div></div>
+    <div class="mat-alert mat-alert--warning" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@L["Expenses.Paper.Gone", Fmt.Date(goneSince)]</div></div>
+}
+else if (e?.NeedsReview == true)
+{
+    <div class="mat-alert mat-alert--warning" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@L["Expenses.Edit.Review.Intro"] @(e.FromEInvoice ? L["Expenses.Edit.Review.FromEInvoice"] : e.ImportSource == MatBill.Services.Paper.PaperSyncService.Source ? L["Expenses.Paper.Review"] : L["Expenses.Edit.Review.Guessed"]) @L["Expenses.Edit.Review.Next"]</div></div>
+}
+
+@if (e?.ImportSource == MatBill.Services.Paper.PaperSyncService.Source)
+{
+    <div class="mat-alert mat-alert--info" role="note">@Ui.Icon("file-text")<div class="mat-alert__body">@L["Expenses.Paper.Origin"]@if (e.ImportGoneDate is { } goneOn && !e.NeedsReview) { <text> </text>@L["Expenses.Paper.GoneNote", Fmt.Date(goneOn)] }@if (Model.PaperLink is { } paperLink) { <text> </text><a href="@paperLink" rel="noopener">@L["Expenses.Paper.Open"]</a> }</div></div>
 }
 
 <div class="mb-split mb-split--receipt">

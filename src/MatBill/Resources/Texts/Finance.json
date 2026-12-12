@@ -20,5 +20,6 @@
   "Finance.Activity.TransactionsImported": { "en": "Bank transactions imported", "de": "Kontoumsätze importiert" },
   "Finance.Activity.ImportSummary": { "en": "{0}: {1} new, {2} already there, {3} matched", "de": "{0}: {1} neu, {2} schon vorhanden, {3} zugeordnet" },
   "Finance.Activity.PaymentMatchedAutomatically": { "en": "Payment matched automatically", "de": "Zahlung automatisch zugeordnet" },
-  "Finance.Activity.PaymentMatched": { "en": "Payment matched", "de": "Zahlung zugeordnet" }
+  "Finance.Activity.PaymentMatched": { "en": "Payment matched", "de": "Zahlung zugeordnet" },
+  "Finance.Paper.ChangedNote": { "en": "Changed in MatPaper on {0}: compare amount, date and invoice number with the receipt.", "de": "Am {0} in MatPaper geändert: Betrag, Datum und Rechnungsnummer mit dem Beleg vergleichen." }
 }

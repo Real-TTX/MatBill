@@ -10,8 +10,13 @@ using Microsoft.EntityFrameworkCore;
 namespace MatBill.Pages.Expenses;
 
 /// <summary>One expense: the receipt beside the form, supplier, category, amounts (gross or net, the rest is worked out), paid or open, the booking that paid it.</summary>
-public sealed class EditModel(MbDbContext db, ExpenseService expenses, MatchingService matching, NavCounts nav, ActivityLogger log) : PageModelBase
+public sealed class EditModel(MbDbContext db, ExpenseService expenses, MatchingService matching, NavCounts nav, ActivityLogger log, Configuration.ConfigStore config) : PageModelBase
 {
+    /// <summary>The document in MatPaper this expense was taken from (opened in the browser), or null.</summary>
+    public string? PaperLink => Expense is { ImportSource: Services.Paper.PaperSyncService.Source, ImportRef: { } reference } && config.Current.Paper.BrowserUrl is { Length: > 0 } url
+        ? $"{url}/Documents/Edit?id={Uri.EscapeDataString(reference)}"
+        : null;
+
     public sealed class InputModel
     {
         [Required(ErrorMessage = "Expenses.Edit.Supplier.Required"), StringLength(200)]

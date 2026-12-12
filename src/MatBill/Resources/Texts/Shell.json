@@ -67,5 +67,6 @@
   "Shell.User.Account": { "en": "My account", "de": "Mein Konto" },
   "Shell.User.Security": { "en": "Security", "de": "Sicherheit" },
   "Shell.User.Notifications": { "en": "Notifications", "de": "Benachrichtigungen" },
-  "Shell.User.Logout": { "en": "Sign out", "de": "Abmelden" }
+  "Shell.User.Logout": { "en": "Sign out", "de": "Abmelden" },
+  "Shell.Nav.Paper": { "en": "MatPaper", "de": "MatPaper" }
 }

@@ -26,6 +26,56 @@ public sealed class AppConfig
     public BackupConfig Backup { get; set; } = new();
 
     public BankingConfig Banking { get; set; } = new();
+
+    public PaperConfig Paper { get; set; } = new();
+}
+
+/// <summary>
+/// Receipts from MatPaper (the document archive): its address, a personal key of a MatPaper user (Account → API there; read only is enough) and which documents
+/// become expenses - those with the tags (all of them), optionally of one type, confirmed in MatPaper's inbox or all of the archive. MatPaper's API is described
+/// in its docs/API.md; <see cref="Services.Paper.PaperSyncService"/> keeps the expenses in step.
+/// </summary>
+public sealed class PaperConfig
+{
+    /// <summary>Where MatBill's server reaches MatPaper (<c>https://paper.example.com</c>; inside Docker e.g. <c>http://host.docker.internal:4994</c>).</summary>
+    public string Url { get; set; } = "";
+
+    /// <summary>The address a browser opens a document under (for the link on the expense); empty = <see cref="Url"/>.</summary>
+    public string PublicUrl { get; set; } = "";
+
+    public string KeyProtected { get; set; } = "";
+
+    /// <summary>Names of MatPaper tags, separated by commas; a document needs all of them (e.g. "Finanzamt").</summary>
+    public string Tags { get; set; } = "Finanzamt";
+
+    /// <summary>A MatPaper document type ("Rechnung"), or empty for every type.</summary>
+    public string DocumentType { get; set; } = "";
+
+    /// <summary>Only documents confirmed in MatPaper's inbox (else also those still waiting there).</summary>
+    public bool OnlyConfirmed { get; set; } = true;
+
+    /// <summary>The category of a new expense; empty = the last category of the invoicing settings.</summary>
+    public string Category { get; set; } = "";
+
+    /// <summary>Every how many hours the expenses are brought in step by themselves; 0 = only with the button.</summary>
+    public int SyncHours { get; set; } = 6;
+
+    public DateTime? LastSyncUtc { get; set; }
+
+    /// <summary>What the last run did, in words (the language of whoever ran it).</summary>
+    public string LastResult { get; set; } = "";
+
+    public bool LastOk { get; set; }
+
+    [JsonIgnore]
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(Url) && !string.IsNullOrWhiteSpace(KeyProtected);
+
+    [JsonIgnore]
+    public string BrowserUrl => (string.IsNullOrWhiteSpace(PublicUrl) ? Url : PublicUrl).TrimEnd('/');
+
+    /// <summary>The tags as a list.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> TagList => Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
 
 /// <summary>

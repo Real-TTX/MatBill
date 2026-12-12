@@ -80,5 +80,12 @@
   "Expenses.Edit.Deleted": { "en": "Expense deleted.", "de": "Ausgabe gelöscht." },
   "Expenses.Log.Created": { "en": "Expense recorded", "de": "Ausgabe erfasst" },
   "Expenses.Log.Changed": { "en": "Expense changed", "de": "Ausgabe geändert" },
-  "Expenses.Log.Deleted": { "en": "Expense deleted", "de": "Ausgabe gelöscht" }
+  "Expenses.Log.Deleted": { "en": "Expense deleted", "de": "Ausgabe gelöscht" },
+  "Expenses.Pill.Gone": { "en": "no longer in MatPaper", "de": "nicht mehr in MatPaper" },
+  "Expenses.File.Paper": { "en": "MatPaper", "de": "MatPaper" },
+  "Expenses.Paper.Origin": { "en": "Taken over from MatPaper.", "de": "Aus MatPaper übernommen." },
+  "Expenses.Paper.Open": { "en": "Open the document in MatPaper", "de": "Dokument in MatPaper öffnen" },
+  "Expenses.Paper.Review": { "en": "Supplier, date and amounts come from MatPaper.", "de": "Lieferant, Datum und Beträge kommen aus MatPaper." },
+  "Expenses.Paper.Gone": { "en": "Since {0} MatPaper no longer selects this receipt: its tag was removed, or the document was ignored, deleted or is no longer shared. The expense stays as it is. Check whether it belongs here; save it to keep it, or delete it (it does not come back).", "de": "Seit {0} wählt MatPaper diesen Beleg nicht mehr aus: Sein Schlagwort wurde entfernt, oder das Dokument wurde ignoriert, gelöscht oder ist nicht mehr geteilt. Die Ausgabe bleibt, wie sie ist. Prüfen Sie, ob sie hierher gehört; speichern Sie sie, um sie zu behalten, oder löschen Sie sie (sie kommt nicht wieder)." },
+  "Expenses.Paper.GoneNote": { "en": "No longer selected there since {0}.", "de": "Dort seit {0} nicht mehr ausgewählt." }
 }

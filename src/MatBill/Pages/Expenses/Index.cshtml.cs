@@ -78,6 +78,8 @@ public sealed class IndexModel(MbDbContext db, ExpenseService expenses, NavCount
         ToReview = await db.Expense.CountAsync(e => e.NeedsReview);
 
         var review = L["Expenses.Pill.Review"].Value;
+        var gone = L["Expenses.Pill.Gone"].Value;
+        var fromPaper = " · " + L["Expenses.File.Paper"].Value;
         var paid = L["Expenses.Pill.Paid"].Value;
         var open = L["Expenses.Pill.Open"].Value;
         var eInvoice = " " + L["Expenses.File.EInvoice"].Value;
@@ -91,8 +93,8 @@ public sealed class IndexModel(MbDbContext db, ExpenseService expenses, NavCount
             (new TableColumn(L["Common.Date"], HideOnPhone: true), e => Ui.Text(Fmt.Date(e.ExpenseDate))),
             (new TableColumn(L["Expenses.Category"], HideOnPhone: true), e => Ui.Text(e.Category)),
             (new TableColumn(L["Expenses.Column.Gross"], Numeric: true), e => Ui.Money(e.GrossAmount)),
-            (new TableColumn(L["Common.Status"]), e => e.NeedsReview ? Ui.Pill(review, "warn") : e.Status == ExpenseStatus.Paid ? Ui.Pill(paid, "ok") : Ui.Pill(open, "info")),
-            (new TableColumn(L["Expenses.Column.File"], HideOnPhone: true), e => e.ReceiptFileId is null ? Ui.Text("–") : Ui.Concat(Ui.Icon(e.FromEInvoice ? "check-circle" : "paperclip"), Ui.Text(e.FromEInvoice ? eInvoice : receipt))),
+            (new TableColumn(L["Common.Status"]), e => e.ImportGoneDate is not null && e.NeedsReview ? Ui.Pill(gone, "warn") : e.NeedsReview ? Ui.Pill(review, "warn") : e.Status == ExpenseStatus.Paid ? Ui.Pill(paid, "ok") : Ui.Pill(open, "info")),
+            (new TableColumn(L["Expenses.Column.File"], HideOnPhone: true), e => e.ReceiptFileId is null ? Ui.Text("–") : Ui.Concat(Ui.Icon(e.FromEInvoice ? "check-circle" : "paperclip"), Ui.Text((e.FromEInvoice ? eInvoice : receipt) + (e.ImportSource == Services.Paper.PaperSyncService.Source ? fromPaper : "")))),
         ],
         e => e.ReceiptFileId is null
             ? [new RowAction("edit", edit, $"/Expenses/Edit?id={e.Id}")]

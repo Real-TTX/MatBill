@@ -93,12 +93,16 @@ builder.Services.AddScoped<ExportService>();
 builder.Services.AddInvoiceRequestApi();
 builder.Services.AddAppApi();
 builder.Services.AddHttpClient<EnableBankingClient>(c => c.Timeout = TimeSpan.FromSeconds(60));
+// Receipts from MatPaper (Einstellungen › MatPaper): its API with a personal key, a run every few hours.
+builder.Services.AddHttpClient<MatBill.Services.Paper.PaperClient>(c => c.Timeout = TimeSpan.FromSeconds(120));
+builder.Services.AddScoped<MatBill.Services.Paper.PaperSyncService>();
 builder.Services.AddScoped<BackupStoreFactory>();
 builder.Services.AddScoped<DatabaseArchive>();
 builder.Services.AddScoped<BackupService>();
 builder.Services.AddHostedService<BackupScheduler>();
 builder.Services.AddHostedService<BillingScheduler>();
 builder.Services.AddHostedService<BankingScheduler>();
+builder.Services.AddHostedService<MatBill.Services.Paper.PaperScheduler>();
 builder.Services.AddHostedService<MaintenanceService>();
 builder.Services.AddScoped<SystemService>();
 builder.Services.AddScoped<DemoData>();

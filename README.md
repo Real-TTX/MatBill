@@ -44,6 +44,7 @@ und ein Export für Steuerberater oder Finanzamt – auf einem Server im eigenen
 
 **Finanzen**
 - **Ausgaben:** Belege per **Drag & Drop** hochladen – E-Rechnungen von Lieferanten füllen sich selbst aus
+- **Belege aus MatPaper:** Dokumente mit einem Schlagwort (z. B. *Finanzamt*) werden von selbst zu Ausgaben, im Abgleich statt einmalig
 - **Banking:** universeller **CSV-Import** jeder Bank, dazu **CAMT** und **MT940**; online über **Enable Banking** (PSD2)
 - **Automatische Zuordnung** von Zahlungen zu Rechnungen und Ausgaben über Nummer, Betrag (auch mit Skonto), Name und IBAN
 - **Auswertung** je Monat nach Soll oder Ist: Einnahmen, Ausgaben, Umsatzsteuer, Vorsteuer, Zahllast
@@ -108,6 +109,15 @@ Derselbe Editor mit eigenem Nummernkreis und Gültigkeit. Ein angenommenes Angeb
 
 Belege auf die Liste ziehen, einfügen oder auswählen: Jede Datei wird zu einer Ausgabe. E-Rechnungen werden vollständig ausgelesen,
 alles andere ist „zu prüfen“ und wird nacheinander vervollständigt – der Beleg steht daneben.
+
+**Belege aus MatPaper.** Wer seine Papiere in MatPaper (dem Dokumentenarchiv) ablegt, versieht dort die Rechnungen fürs Finanzamt
+mit einem Schlagwort, zum Beispiel *Finanzamt*; MatBill holt sie unter *Einstellungen › MatPaper* (Adresse und ein persönlicher
+Schlüssel aus MatPaper, *Konto › API*, Lesen genügt) alle paar Stunden oder auf Knopfdruck als Ausgaben „zu prüfen“ ab – mit der Datei als
+Beleg, Lieferant, Datum, Rechnungsnummer und Beträgen. Es ist ein Abgleich, kein einmaliger Import, mit einer festen Regel: **Was gebucht
+ist, bleibt gebucht.** Ändert sich ein Dokument in MatPaper, folgt eine noch ungeprüfte Ausgabe; eine geprüfte wird nur wieder „zu
+prüfen“, wenn sich Betrag, Datum oder Rechnungsnummer geändert haben. Verliert ein Dokument das Schlagwort (oder wird gelöscht,
+ignoriert, nicht mehr geteilt), bleibt die Ausgabe stehen und ist mit *nicht mehr in MatPaper* zum Prüfen markiert; bekommt es das
+Schlagwort zurück, verschwindet die Markierung. Eine in MatBill gelöschte Ausgabe kommt nicht wieder.
 
 ### Banking mit automatischer Zuordnung
 

@@ -115,6 +115,14 @@ Test changes by **rebuilding the container and redeploying the stack**. Wait for
   on failure it falls back to a plain PDF and logs. `EInvoice.Read` reads an XML or a PDF with embedded XML (PdfPig) back into an expense draft.
 - **Quotes** have their own number range (`quote`) and become an invoice draft (`QuoteService.ToInvoiceAsync`, once). **Expenses**: one per uploaded file
   (`ExpenseService.CreateFromFilesAsync`), `NeedsReview` unless read from an e-invoice; amounts via `ExpenseService.Amounts(net, gross, rate)`.
+- **Receipts from MatPaper** (`Services/Paper`: `PaperClient` = MatPaper's `/api/v1` with a personal key `mp_…`, `PaperSyncService` = the rules, `PaperScheduler`
+  every `PaperConfig.SyncHours`; page `/Admin/Paper`, config `PaperConfig` with the key protected): documents with ALL the tags (optionally one type, only
+  confirmed ones by default) are kept in step as expenses, `ImportSource` = `matpaper`, `ImportRef` = the document id. **Never delete because of MatPaper.**
+  New = expense `NeedsReview` with the file as receipt (an e-invoice is read from the file for the exact rate, else MatPaper's amounts); `ImportVersion` =
+  `modified|gross|date|number`: a newer version updates an unchecked expense, a checked one is marked again only when the facts part changed (not for a title
+  or tag, not because a person booked another amount); a document no longer offered gets `ImportGoneDate` + `NeedsReview` (list pill *nicht mehr in MatPaper*),
+  cleared when it comes back; an expense deleted here is never re-created (the lookup ignores the soft-delete filter); a run that cannot read the whole list
+  changes nothing. `PaperSyncTests` (a fake MatPaper), `PaperTrialTests` (a real one: `MATBILL_PAPER_URL`, `MATBILL_PAPER_KEY`, `MATBILL_PAPER_TAGS`, `MATBILL_PAPER_TYPE`).
 - **Banking:** a transaction's `Amount` is signed (credit > 0). `ImportKey` (`ref:` bank reference, else `fp:` sha256 fingerprint + occurrence) is unique per account, so a
   statement imported twice adds nothing. `PaymentMatcher` scores candidates (number in purpose 60, exact amount 40, unique amount 20, skonto ≤ 3 % 15, name/IBAN 25,
   paid before the document −30); `Auto` assigns at ≥ 80 with a lead of 20. Assigning marks the invoice/expense paid, unassigning reopens it. No partial payments.

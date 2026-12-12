@@ -151,6 +151,12 @@ public class Expense : AuditedEntity, ISoftDeletable, IAppRecord
 
     public string? ImportRef { get; set; }
 
+    /// <summary>For a receipt that is kept in step with its source (MatPaper): the source's "last changed" of the version taken over, to notice a newer one.</summary>
+    public string? ImportVersion { get; set; }
+
+    /// <summary>The day the source stopped offering the receipt (MatPaper: the tag was removed, the document ignored, deleted or no longer shared). The expense stays.</summary>
+    public DateOnly? ImportGoneDate { get; set; }
+
     public UpdateState UpdateState { get; set; } = UpdateState.Created;
 }
 

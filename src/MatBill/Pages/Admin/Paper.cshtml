@@ -1,0 +1,43 @@
+@page
+@model MatBill.Pages.Admin.PaperModel
+@{
+    var categories = Model.Categories.Select(c => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(c, c)).ToList();
+    var current = Model.Current;
+}
+
+<form class="mat-form" method="post" asp-page-handler="" novalidate>
+    <mb-summary />
+    @if (Model.TestResult is not null)
+    {
+        <div class="mat-alert mat-alert--@(Model.TestOk ? "success" : "danger")" role="status">@Ui.Icon(Model.TestOk ? "check-circle" : "alert")<div class="mat-alert__body">@Model.TestResult</div></div>
+    }
+
+    @if (current.LastSyncUtc is not null)
+    {
+        <div class="mat-alert mat-alert--@(current.LastOk ? "info" : "danger")" role="status">@Ui.Icon(current.LastOk ? "refresh" : "alert")<div class="mat-alert__body"><strong>@L["Admin.Paper.Last", Fmt.Moment(current.LastSyncUtc)]</strong> @current.LastResult</div></div>
+    }
+
+    <mb-card title="@L["Admin.Paper.Connection"]" icon="link">
+        <p class="mat-muted">@L["Admin.Paper.Connection.Intro"]</p>
+        <div class="mat-form__grid">
+            <mb-input for="Input.Url" label="@L["Admin.Paper.Url"]" type="url" placeholder="https://paper.example.com" hint="@L["Admin.Paper.Url.Hint"]" autocomplete="off" full="true" />
+            <mb-input for="Input.Key" label="@L["Admin.Paper.Key"]" type="password" placeholder="mp_…" hint="@(Model.HasKey ? L["Admin.Paper.Key.Stored"] : L["Admin.Password.Encrypted"])" autocomplete="off" full="true" />
+            <mb-input for="Input.PublicUrl" label="@L["Admin.Paper.PublicUrl"]" type="url" hint="@L["Admin.Paper.PublicUrl.Hint"]" autocomplete="off" full="true" />
+        </div>
+        <div class="mat-actions"><button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Test">@Ui.Icon("plug")<span>@L["Admin.Paper.Test"]</span></button></div>
+    </mb-card>
+
+    <mb-card title="@L["Admin.Paper.Selection"]" icon="filter">
+        <div class="mat-form__grid">
+            <mb-input for="Input.Tags" label="@L["Admin.Paper.Tags"]" placeholder="Finanzamt" hint="@L["Admin.Paper.Tags.Hint"]" autocomplete="off" />
+            <mb-input for="Input.DocumentType" label="@L["Admin.Paper.DocumentType"]" placeholder="Rechnung" hint="@L["Admin.Paper.DocumentType.Hint"]" autocomplete="off" />
+            <mb-switch for="Input.OnlyConfirmed" label="@L["Admin.Paper.OnlyConfirmed"]" full="true" />
+            <mb-select for="Input.Category" label="@L["Admin.Paper.Category"]" items="categories" empty="@L["Admin.Paper.Category.Default"]" />
+            <mb-input for="Input.SyncHours" label="@L["Admin.Paper.SyncHours"]" type="number" min="0" max="168" step="1" hint="@L["Admin.Paper.SyncHours.Hint"]" />
+        </div>
+        <p class="mat-hint">@L["Admin.Paper.Rules"]</p>
+        <div class="mat-actions"><button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Run">@Ui.Icon("refresh")<span>@L["Admin.Paper.Run"]</span></button></div>
+    </mb-card>
+
+    <mb-buttons back-href="/" />
+</form>

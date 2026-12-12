@@ -17,7 +17,7 @@ namespace MatBill.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -873,10 +873,16 @@ namespace MatBill.Data.Migrations
                     b.Property<decimal>("GrossAmount")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<DateOnly?>("ImportGoneDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("ImportRef")
                         .HasColumnType("text");
 
                     b.Property<string>("ImportSource")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ImportVersion")
                         .HasColumnType("text");
 
                     b.Property<bool>("NeedsReview")
