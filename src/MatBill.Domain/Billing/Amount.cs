@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace MatBill.Core.Billing;
+namespace MatBill.Domain.Billing;
 
 /// <summary>
 /// Reads an amount as people type it into the document: "1.200,50", "1200,5", "1 200,50 €", but also "12.5" (from a script or a paste).

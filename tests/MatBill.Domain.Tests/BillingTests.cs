@@ -1,6 +1,6 @@
-using MatBill.Core.Billing;
+using MatBill.Domain.Billing;
 
-namespace MatBill.Tests.Core;
+namespace MatBill.Domain.Tests;
 
 public sealed class InvoiceMathTests
 {

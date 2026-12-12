@@ -111,7 +111,7 @@ public sealed class CompanyConfig
 /// <summary>The number ranges and the texts a new invoice starts with.</summary>
 public sealed class InvoicingConfig
 {
-    /// <summary>The pattern of invoice numbers (see <see cref="Core.Billing.NumberPattern"/>).</summary>
+    /// <summary>The pattern of invoice numbers (see <see cref="MatBill.Domain.Billing.NumberPattern"/>).</summary>
     public string QuoteNumberPattern { get; set; } = "AN-{YYYY}-{NNNN}";
 
     /// <summary>The own receipt numbers of expenses ("Belegnummer").</summary>

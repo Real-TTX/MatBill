@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
-using MatBill.Core.Billing;
+using MatBill.Domain.Billing;
 
 namespace MatBill.Core.Banking;
 

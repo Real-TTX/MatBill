@@ -13,6 +13,7 @@ WORKDIR /src
 # Restore first (better layer caching).
 COPY ["global.json", "Directory.Build.props", "./"]
 COPY ["src/MatBill.Core/MatBill.Core.csproj", "src/MatBill.Core/"]
+COPY ["src/MatBill.Domain/MatBill.Domain.csproj", "src/MatBill.Domain/"]
 COPY ["src/MatBill/MatBill.csproj", "src/MatBill/"]
 RUN dotnet restore "src/MatBill/MatBill.csproj"
 

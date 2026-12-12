@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The part of MatBill that has no web types: the arithmetic of invoices, the dates of a series, number ranges, TOTP, password hashing. Everything in here is covered by unit tests
+  <!-- The part of MatBill that has no web types: bank statements, the import, TOTP, password hashing (the arithmetic of invoices, the dates of a series and number ranges are MatBill.Domain). Everything in here is covered by unit tests
        without a browser or a database. -->
 
   <PropertyGroup>
@@ -10,6 +10,11 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="MatBill.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- the arithmetic of invoices, series and number ranges: the domain package (src/MatBill.Domain), which MatBill Desktop takes from GitHub Packages -->
+    <ProjectReference Include="..\MatBill.Domain\MatBill.Domain.csproj" />
   </ItemGroup>
 
 </Project>

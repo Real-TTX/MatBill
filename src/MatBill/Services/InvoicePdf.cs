@@ -1,6 +1,6 @@
 using System.Text;
 using MatBill.Configuration;
-using MatBill.Core.Billing;
+using MatBill.Domain.Billing;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;

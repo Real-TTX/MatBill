@@ -1,4 +1,4 @@
-using MatBill.Core.Billing;
+using MatBill.Domain.Billing;
 
 namespace MatBill.Data.Entities;
 

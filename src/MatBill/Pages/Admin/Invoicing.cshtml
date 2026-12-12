@@ -1,5 +1,5 @@
 @page
-@using MatBill.Core.Billing
+@using MatBill.Domain.Billing
 @model MatBill.Pages.Admin.InvoicingModel
 @{
     var rates = InvoiceMath.CommonTaxRates.Select(r => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem($"{Amount.Quantity(r)} %", Amount.Quantity(r))).ToList();

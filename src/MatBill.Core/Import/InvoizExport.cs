@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using MatBill.Core.Billing;
+using MatBill.Domain.Billing;
 
 namespace MatBill.Core.Import;
 

@@ -1,4 +1,4 @@
-namespace MatBill.Core.Billing;
+namespace MatBill.Domain.Billing;
 
 /// <summary>One position as the arithmetic sees it: net unit price, quantity and the tax rate in percent (19, 7, 0).</summary>
 public readonly record struct LineAmounts(decimal Quantity, decimal UnitPrice, decimal TaxRate);

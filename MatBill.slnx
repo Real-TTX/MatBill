@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/MatBill.Core/MatBill.Core.csproj" />
+    <Project Path="src/MatBill.Domain/MatBill.Domain.csproj" />
     <Project Path="src/MatBill/MatBill.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/MatBill.Domain.Tests/MatBill.Domain.Tests.csproj" />
     <Project Path="tests/MatBill.Tests/MatBill.Tests.csproj" />
   </Folder>
 </Solution>

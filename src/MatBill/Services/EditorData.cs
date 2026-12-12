@@ -1,5 +1,5 @@
 using System.Text.Json;
-using MatBill.Core.Billing;
+using MatBill.Domain.Billing;
 using MatBill.Data.Entities;
 
 namespace MatBill.Services;

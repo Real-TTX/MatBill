@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using MatBill.Core.Billing;
+using MatBill.Domain.Billing;
 
 namespace MatBill.Core.Banking;
 

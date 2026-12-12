@@ -1,5 +1,5 @@
 using MatBill.Configuration;
-using MatBill.Core.Billing;
+using MatBill.Domain.Billing;
 using MatBill.Services;
 
 namespace MatBill.Pages;

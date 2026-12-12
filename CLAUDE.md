@@ -24,7 +24,12 @@ Test changes by **rebuilding the container and redeploying the stack**. Wait for
 ## Layout
 
 - `src/MatBill/Localization` (TextCatalog, Languages, ClientTexts) + `Resources/Texts/*.json`: the two languages of the interface.
-- `src/MatBill.Core`: no web types. `Billing/` (InvoiceMath: tax once per rate; Recurrence: dates counted from the anchor; NumberPattern: `{JJJJ}{JJ}{MM}{NNNN}`; Amount: German input), `Security/`,
+- `src/MatBill.Domain`: the domain package (MatDesign docs/DOMAIN-PACKAGES.md; MatBill takes it as a project, MatBill Desktop as the NuGet package
+  MatBill.Domain from GitHub Packages): `Billing/` (namespace `MatBill.Domain.Billing`: InvoiceMath: tax once per rate; Recurrence: dates counted from the anchor;
+  NumberPattern: `{JJJJ}{JJ}{MM}{NNNN}`, its problems as text keys with their texts `Texts`/`Describe` = Resources/Texts/NumberPattern.json, `DomainTextTests`;
+  Amount: German input). Tests: `tests/MatBill.Domain.Tests`. A change needs a new `<Version>` in MatBill.Domain.csproj (`.github/workflows/domain.yml`
+  publishes it and tags `MatBill.Domain/v<version>`), then `MatBillDomainVersion` in MatBill Desktop.
+- `src/MatBill.Core`: no web types (it references MatBill.Domain). `Security/`,
   `Banking/` (StatementLine + dedup keys, SepaPurpose, CsvStatement: read/guess/map any bank CSV, CamtStatement, Mt940Statement, StatementFormats.Detect, PaymentMatcher).
 - `src/MatBill`: `Pages/` (Invoices, Quotes, Recurring, Expenses, Banking, Export, Customers (tabs), Products, Notifications, Admin (incl. Company and Branding), Account, Share, Offline), `Services/` (InvoiceService, QuoteService,
   RecurringService + BillingScheduler, ExpenseService, BankingService + MatchingService, EnableBanking (client, BankSyncService, BankingScheduler), ExportService, EInvoice (ZUGFeRD),

@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using MatBill.Configuration;
-using MatBill.Core.Billing;
+using MatBill.Domain.Billing;
 using MatBill.Data;
 using MatBill.Data.Entities;
 using Microsoft.EntityFrameworkCore;

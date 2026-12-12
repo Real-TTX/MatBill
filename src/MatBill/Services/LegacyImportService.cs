@@ -1,7 +1,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using MatBill.Configuration;
-using MatBill.Core.Billing;
+using MatBill.Domain.Billing;
 using MatBill.Core.Import;
 using MatBill.Data;
 using MatBill.Data.Entities;

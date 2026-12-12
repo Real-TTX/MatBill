@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using MatBill.Configuration;
-using MatBill.Core.Billing;
+using MatBill.Domain.Billing;
 using MatBill.Data.Entities;
 using QuestPDF.Fluent;
 using s2industries.ZUGFeRD;

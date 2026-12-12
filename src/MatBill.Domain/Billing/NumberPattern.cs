@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace MatBill.Core.Billing;
+namespace MatBill.Domain.Billing;
 
 /// <summary>
 /// The pattern of a number range ("RE-{YYYY}-{NNNN}"): <c>{YYYY}</c> the year, <c>{YY}</c> its last two digits, <c>{MM}</c> the month and <c>{N…}</c> the
@@ -63,4 +63,17 @@ public static partial class NumberPattern
             "MM" => date.ToString("MM", CultureInfo.InvariantCulture),
             var n => counter.ToString(new string('0', n.Length), CultureInfo.InvariantCulture),
         });
+
+    /// <summary>The texts of the problems (the keys <see cref="Problem"/> returns), English and German – the same as MatBill's catalog (Resources/Texts/NumberPattern.json; MatBill's test holds them together). MatBill Desktop shows the German one.</summary>
+    public static readonly IReadOnlyDictionary<string, (string En, string De)> Texts = new Dictionary<string, (string En, string De)>(StringComparer.Ordinal)
+    {
+        ["NumberPattern.Empty"] = ("The pattern must not be empty.", "Das Muster darf nicht leer sein."),
+        ["NumberPattern.Counter"] = ("The pattern needs exactly one counter, for example {NNNN}.", "Das Muster braucht genau einen Zähler, zum Beispiel {NNNN}."),
+        ["NumberPattern.TooLong"] = ("The pattern is too long (40 characters at most).", "Das Muster ist zu lang (höchstens 40 Zeichen)."),
+        ["NumberPattern.Unknown"] = ("Unknown placeholder. Allowed are {YYYY}, {YY}, {MM} and {NNNN}.", "Unbekannter Platzhalter. Erlaubt sind {YYYY}, {YY}, {MM} und {NNNN}."),
+    };
+
+    /// <summary>The text of a problem's key in a language (<c>de</c> or <c>en</c>); the key itself when it is unknown.</summary>
+    public static string Describe(string key, string language = "de")
+        => Texts.TryGetValue(key, out var text) ? (language == "en" ? text.En : text.De) : key;
 }

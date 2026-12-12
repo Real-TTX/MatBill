@@ -1,4 +1,4 @@
-namespace MatBill.Core.Billing;
+namespace MatBill.Domain.Billing;
 
 public enum RecurrenceInterval
 {

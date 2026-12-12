@@ -42,7 +42,7 @@ public sealed class IndexModel(MbDbContext db, MatchingService matching, BankSyn
             Search = (q, text) =>
             {
                 var like = Like.Contains(text);
-                var amount = Core.Billing.Amount.TryParse(text, out var a) ? Math.Abs(a) : (decimal?)null;
+                var amount = MatBill.Domain.Billing.Amount.TryParse(text, out var a) ? Math.Abs(a) : (decimal?)null;
                 return q.Where(t => EF.Functions.ILike(t.CounterpartyName ?? "", like) || EF.Functions.ILike(t.Purpose ?? "", like) || EF.Functions.ILike(t.CounterpartyIban ?? "", like)
                     || (amount != null && (t.Amount == amount || t.Amount == -amount)));
             },

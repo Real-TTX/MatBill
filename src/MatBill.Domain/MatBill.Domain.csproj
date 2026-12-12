@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    MatBill.Domain: the domain of MatBill, once for the server and MatBill Desktop (Real-TTX/MatBillDesktop) – the arithmetic of invoices (InvoiceMath:
+    the tax once per rate), amounts as people type them (Amount), the dates of a series (Recurrence) and number ranges (NumberPattern, its problems as
+    text keys with their texts). MatBill takes it as a project, MatBill Desktop as the NuGet package MatBill.Domain from GitHub Packages (MatDesign
+    docs/DOMAIN-PACKAGES.md). Pure: no files, no database, no reflection (trimmable, IsAotCompatible).
+
+    The version is set here by hand (SemVer): CI (.github/workflows/domain.yml) publishes a version that is not published yet and tags it
+    MatBill.Domain/v<version>; a change of this folder without a new version fails the run.
+  -->
+  <PropertyGroup>
+    <RootNamespace>MatBill.Domain</RootNamespace>
+    <AssemblyName>MatBill.Domain</AssemblyName>
+
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <InformationalVersion>$(Version)</InformationalVersion>
+
+    <IsPackable>true</IsPackable>
+    <PackageId>MatBill.Domain</PackageId>
+    <Description>The domain of MatBill: invoice arithmetic, amounts, the dates of a series and number ranges.</Description>
+    <RepositoryUrl>https://github.com/Real-TTX/MatBill</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/Real-TTX/MatBill/tree/main/src/MatBill.Domain</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MatBill.Domain.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

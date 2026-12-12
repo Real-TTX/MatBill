@@ -173,7 +173,7 @@ public sealed class InvoiceRequestService(MbDbContext db, InvoiceService invoice
         if (input.PaymentTermDays is { } days)
         {
             invoice.PaymentTermDays = days;
-            invoice.DueDate = Core.Billing.InvoiceMath.DueDate(invoice.InvoiceDate, days);
+            invoice.DueDate = MatBill.Domain.Billing.InvoiceMath.DueDate(invoice.InvoiceDate, days);
         }
 
         var lines = input.Lines!;
