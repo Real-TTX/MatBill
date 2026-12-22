@@ -20,6 +20,12 @@ public sealed class TransactionModel(MbDbContext db, MatchingService matching, E
 
     public List<OpenItem> AllOpen { get; private set; } = [];
 
+    /// <summary>Where the invoice or the expense this booking is assigned to stands with all its bookings.</summary>
+    public Settlement? Settlement { get; private set; }
+
+    /// <summary>Without this booking the invoice or the expense is open again.</summary>
+    public bool Reopens => Settlement is { IsPaid: true } s && s.Paid - Math.Abs(Transaction.Amount) < s.Total;
+
     public IReadOnlyList<string> Categories => expenses.Categories;
 
     public async Task<IActionResult> OnGetAsync()
@@ -42,9 +48,9 @@ public sealed class TransactionModel(MbDbContext db, MatchingService matching, E
 
         try
         {
-            await matching.AssignAsync(t, kind, itemId, automatic: false, 100);
+            var settlement = await matching.AssignAsync(t, kind, itemId, automatic: false, 100);
             nav.Invalidate();
-            Flash(kind == "invoice" ? L["Banking.Transaction.Assigned.Invoice"] : L["Banking.Transaction.Assigned.Expense"]);
+            Flash(Assigned(kind, settlement));
         }
         catch (InvoiceException ex)
         {
@@ -52,6 +58,18 @@ public sealed class TransactionModel(MbDbContext db, MatchingService matching, E
         }
 
         return await NextAsync();
+    }
+
+    /// <summary>What the assignment did: a part payment leaves the item open, and an amount that differs is said, also when the item is paid with it.</summary>
+    private string Assigned(string kind, Settlement s)
+    {
+        if (!s.IsPaid)
+        {
+            return L["Banking.Transaction.Assigned.Part", Fmt.Money(s.Total - s.Paid)];
+        }
+
+        string paid = kind == "invoice" ? L["Banking.Transaction.Assigned.Invoice"] : L["Banking.Transaction.Assigned.Expense"];
+        return Labels.Difference(s) is { } difference ? $"{paid} {L["Banking.Difference", difference].Value}." : paid;
     }
 
     public async Task<IActionResult> OnPostUnassignAsync()
@@ -118,6 +136,10 @@ public sealed class TransactionModel(MbDbContext db, MatchingService matching, E
         {
             Candidates = await matching.CandidatesAsync(t);
             AllOpen = t.Amount >= 0 ? await matching.OpenInvoicesAsync() : await matching.OpenExpensesAsync();
+        }
+        else
+        {
+            Settlement = (await matching.SettlementsAsync([t])).GetValueOrDefault(t.Id);
         }
 
         return true;

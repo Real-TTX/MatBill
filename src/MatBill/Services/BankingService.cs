@@ -5,6 +5,7 @@ using MatBill.Data;
 using MatBill.Data.Entities;
 using MatBill.Localization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace MatBill.Services;
 
@@ -139,22 +140,90 @@ public sealed class BankingService(MbDbContext db, MatchingService matching, Con
     private static string? Cut(string? text, int max) => text is null ? null : text.Length > max ? text[..max] : text;
 }
 
+/// <summary>Where an invoice or an expense stands: its amount, what its bookings paid of it, and whether it is marked as paid.</summary>
+public sealed record Settlement(decimal Total, decimal Paid, bool IsPaid);
+
 /// <summary>
-/// Assigns bookings: money that came in to open invoices, money that went out to open expenses (<see cref="PaymentMatcher"/> scores them). An assignment marks the
-/// invoice or the expense as paid on the booking date; taking it back opens it again.
+/// Assigns bookings: money that came in to open invoices, money that went out to open expenses (<see cref="PaymentMatcher"/> scores them). The bookings of an
+/// invoice or an expense add up: when they settle its amount it is paid, on the day of the last one; until then it stays open. Taking a booking back opens it
+/// again unless the others pay all of it.
 /// </summary>
 public sealed class MatchingService(MbDbContext db, NumberService numbers, ExpenseService expenses, NotificationService notifications, ActivityLogger activity)
 {
     public async Task<List<OpenItem>> OpenInvoicesAsync(CancellationToken ct = default)
-        => (await db.Invoice.AsNoTracking().Include(i => i.Customer)
-                .Where(i => i.Status == InvoiceStatus.Open && i.Kind == InvoiceKind.Invoice)
-                .Select(i => new { i.Id, i.Number, i.GrossTotal, i.RecipientName, i.InvoiceDate, Iban = (string?)null })
-                .ToListAsync(ct))
-            .Select(i => new OpenItem(i.Id, "invoice", i.Number, i.GrossTotal, i.RecipientName, i.InvoiceDate, i.Iban)).ToList();
+    {
+        var open = await db.Invoice.AsNoTracking().Include(i => i.Customer)
+            .Where(i => i.Status == InvoiceStatus.Open && i.Kind == InvoiceKind.Invoice)
+            .Select(i => new { i.Id, i.Number, i.GrossTotal, i.RecipientName, i.InvoiceDate, Iban = (string?)null })
+            .ToListAsync(ct);
+        var received = await ReceivedAsync([.. open.Select(i => i.Id)], ct);
+        return [.. open.Select(i => new OpenItem(i.Id, "invoice", i.Number, i.GrossTotal, i.RecipientName, i.InvoiceDate, i.Iban, PaidOfOpen(i.GrossTotal, received.GetValueOrDefault(i.Id))))];
+    }
 
     public async Task<List<OpenItem>> OpenExpensesAsync(CancellationToken ct = default)
-        => (await db.Expense.AsNoTracking().Where(e => e.Status == ExpenseStatus.Open).ToListAsync(ct))
-            .Select(e => new OpenItem(e.Id, "expense", e.SupplierInvoiceNumber, e.GrossAmount, e.Supplier, e.ExpenseDate, e.SupplierIban)).ToList();
+    {
+        var open = await db.Expense.AsNoTracking().Where(e => e.Status == ExpenseStatus.Open).ToListAsync(ct);
+        var spent = await SpentAsync([.. open.Select(e => e.Id)], ct);
+        return [.. open.Select(e => new OpenItem(e.Id, "expense", e.SupplierInvoiceNumber, e.GrossAmount, e.Supplier, e.ExpenseDate, e.SupplierIban, PaidOfOpen(e.GrossAmount, spent.GetValueOrDefault(e.Id))))];
+    }
+
+    /// <summary>Where the invoices and the expenses of these bookings stand, by booking (they come with both included; a cancelled invoice has no entry).</summary>
+    public async Task<Dictionary<long, Settlement>> SettlementsAsync(IReadOnlyCollection<BankTransaction> bookings, CancellationToken ct = default)
+    {
+        var received = await ReceivedAsync([.. bookings.Where(t => t.InvoiceId is not null).Select(t => t.InvoiceId!.Value).Distinct()], ct);
+        var spent = await SpentAsync([.. bookings.Where(t => t.ExpenseId is not null).Select(t => t.ExpenseId!.Value).Distinct()], ct);
+        var result = new Dictionary<long, Settlement>();
+        foreach (var t in bookings)
+        {
+            if (t.Invoice is { Status: InvoiceStatus.Open or InvoiceStatus.Paid } i)
+            {
+                result[t.Id] = new Settlement(i.GrossTotal, received.GetValueOrDefault(i.Id), i.Status == InvoiceStatus.Paid);
+            }
+            else if (t.Expense is { } e)
+            {
+                result[t.Id] = new Settlement(e.GrossAmount, spent.GetValueOrDefault(e.Id), e.Status == ExpenseStatus.Paid);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The invoices and the expenses that are marked as paid although their bookings add up to another amount: a list to check, nothing is changed. Earlier
+    /// versions marked them without comparing the amount; discounts and overpayments are in it as well. The same as scripts/check-bank-matches.sql.
+    /// </summary>
+    public async Task<(List<long> Invoices, List<long> Expenses)> PaidWithAnotherAmountAsync(CancellationToken ct = default)
+    {
+        var invoices = await Bookings.Where(t => t.Invoice!.Status == InvoiceStatus.Paid).GroupBy(t => new { t.Invoice!.Id, t.Invoice.GrossTotal })
+            .Where(g => g.Sum(t => t.Amount) != g.Key.GrossTotal).Select(g => g.Key.Id).ToListAsync(ct);
+        var expensesPaid = await Bookings.Where(t => t.Expense!.Status == ExpenseStatus.Paid).GroupBy(t => new { t.Expense!.Id, t.Expense.GrossAmount })
+            .Where(g => -g.Sum(t => t.Amount) != g.Key.GrossAmount).Select(g => g.Key.Id).ToListAsync(ct);
+        return (invoices, expensesPaid);
+    }
+
+    /// <summary>The bookings of an invoice, the first one first.</summary>
+    public Task<List<BankTransaction>> BookingsOfInvoiceAsync(long id, CancellationToken ct = default)
+        => Bookings.AsNoTracking().Include(t => t.BankAccount).Where(t => t.InvoiceId == id).OrderBy(t => t.BookingDate).ThenBy(t => t.Id).ToListAsync(ct);
+
+    /// <summary>The bookings of an expense, the first one first.</summary>
+    public Task<List<BankTransaction>> BookingsOfExpenseAsync(long id, CancellationToken ct = default)
+        => Bookings.AsNoTracking().Include(t => t.BankAccount).Where(t => t.ExpenseId == id).OrderBy(t => t.BookingDate).ThenBy(t => t.Id).ToListAsync(ct);
+
+    // An account that was removed keeps its assignments: what came in on it paid all the same.
+    private IQueryable<BankTransaction> Bookings => db.BankTransaction.IgnoreQueryFilters();
+
+    private Task<Dictionary<long, decimal>> ReceivedAsync(IReadOnlyCollection<long> invoiceIds, CancellationToken ct)
+        => Bookings.Where(t => t.InvoiceId != null && invoiceIds.Contains(t.InvoiceId.Value)).GroupBy(t => t.InvoiceId!.Value)
+            .Select(g => new { g.Key, Sum = g.Sum(t => t.Amount) }).ToDictionaryAsync(g => g.Key, g => g.Sum, ct);
+
+    private Task<Dictionary<long, decimal>> SpentAsync(IReadOnlyCollection<long> expenseIds, CancellationToken ct)
+        => Bookings.Where(t => t.ExpenseId != null && expenseIds.Contains(t.ExpenseId.Value)).GroupBy(t => t.ExpenseId!.Value)
+            .Select(g => new { g.Key, Sum = -g.Sum(t => t.Amount) }).ToDictionaryAsync(g => g.Key, g => g.Sum, ct);
+
+    private static bool PaysAll(decimal total, decimal paid) => paid > 0 && paid >= total;
+
+    /// <summary>What was paid of an open item. Bookings that pay all of it although it is open no longer count: a person took that payment back.</summary>
+    public static decimal PaidOfOpen(decimal total, decimal paid) => PaysAll(total, paid) ? 0 : paid;
 
     public async Task<IReadOnlyList<MatchCandidate>> CandidatesAsync(BankTransaction t, CancellationToken ct = default)
     {
@@ -184,9 +253,16 @@ public sealed class MatchingService(MbDbContext db, NumberService numbers, Expen
                 continue;
             }
 
-            await AssignAsync(t, best.Item.Kind, best.Item.Id, automatic: true, best.Score, ct);
             pool.Remove(best.Item);
-            matched++;
+            try
+            {
+                await AssignAsync(t, best.Item.Kind, best.Item.Id, automatic: true, best.Score, ct);
+                matched++;
+            }
+            catch (InvoiceException)
+            {
+                // somebody paid, cancelled or deleted it since the list was read: the booking stays open
+            }
         }
 
         if (matched > 0)
@@ -199,20 +275,34 @@ public sealed class MatchingService(MbDbContext db, NumberService numbers, Expen
         return matched;
     }
 
-    public async Task AssignAsync(BankTransaction t, string kind, long id, bool automatic, int score, CancellationToken ct = default)
+    /// <summary>
+    /// Assigns a booking and says where the invoice or the expense stands with it: paid when all its bookings together settle it
+    /// (<see cref="PaymentMatcher.Settles"/>), still open when they do not. What a person marked as paid stays paid. An automatic assignment that does not fit
+    /// (<see cref="PaymentMatcher.Fits"/>) is refused.
+    /// </summary>
+    public async Task<Settlement> AssignAsync(BankTransaction t, string kind, long id, bool automatic, int score, CancellationToken ct = default)
     {
+        await using var transaction = await BeginAsync(ct);
         if (t.State == MatchState.Matched)
         {
             await UnassignAsync(t, ct);
         }
 
+        Settlement settlement;
         if (kind == "invoice")
         {
-            var invoice = await db.Invoice.FirstOrDefaultAsync(i => i.Id == id, ct) ?? throw new InvoiceException(Text.T("Finance.Match.InvoiceGone"));
-            if (invoice.Status == InvoiceStatus.Open)
+            var invoice = await LockInvoiceAsync(id, ct) ?? throw new InvoiceException(Text.T("Finance.Match.InvoiceGone"));
+            if (invoice.Status is not (InvoiceStatus.Open or InvoiceStatus.Paid))
+            {
+                throw new InvoiceException(Text.T("Billing.Invoice.OnlyOpenCanBePaid"));
+            }
+
+            var others = await Bookings.Where(o => o.InvoiceId == id && o.Id != t.Id).ToListAsync(ct);
+            settlement = Add(new Settlement(invoice.GrossTotal, others.Sum(o => o.Amount), invoice.Status == InvoiceStatus.Paid), t.Amount, others, automatic);
+            if (settlement.IsPaid && invoice.Status == InvoiceStatus.Open)
             {
                 invoice.Status = InvoiceStatus.Paid;
-                invoice.PaidDate = t.BookingDate;
+                invoice.PaidDate = others.Append(t).Max(o => o.BookingDate);
             }
 
             t.InvoiceId = id;
@@ -220,9 +310,15 @@ public sealed class MatchingService(MbDbContext db, NumberService numbers, Expen
         }
         else
         {
-            var expense = await db.Expense.FirstOrDefaultAsync(e => e.Id == id, ct) ?? throw new InvoiceException(Text.T("Finance.Match.ExpenseGone"));
-            expense.Status = ExpenseStatus.Paid;
-            expense.PaidDate = t.BookingDate;
+            var expense = await LockExpenseAsync(id, ct) ?? throw new InvoiceException(Text.T("Finance.Match.ExpenseGone"));
+            var others = await Bookings.Where(o => o.ExpenseId == id && o.Id != t.Id).ToListAsync(ct);
+            settlement = Add(new Settlement(expense.GrossAmount, -others.Sum(o => o.Amount), expense.Status == ExpenseStatus.Paid), -t.Amount, others, automatic);
+            if (settlement.IsPaid && expense.Status == ExpenseStatus.Open)
+            {
+                expense.Status = ExpenseStatus.Paid;
+                expense.PaidDate = others.Append(t).Max(o => o.BookingDate);
+            }
+
             if (string.IsNullOrWhiteSpace(expense.SupplierIban) && !string.IsNullOrWhiteSpace(t.CounterpartyIban))
             {
                 expense.SupplierIban = t.CounterpartyIban;
@@ -236,38 +332,98 @@ public sealed class MatchingService(MbDbContext db, NumberService numbers, Expen
         t.MatchedAutomatically = automatic;
         t.MatchScore = score;
         await db.SaveChangesAsync(ct);
+        await CommitAsync(transaction, ct);
         await activity.LogAsync(automatic ? Text.T("Finance.Activity.PaymentMatchedAutomatically") : Text.T("Finance.Activity.PaymentMatched"), nameof(BankTransaction), t.Id, $"{Fmt.Money(t.Amount)} {t.CounterpartyName} → {kind} {id}");
+        return settlement;
     }
 
-    /// <summary>Takes an assignment back: the invoice or the expense is open again (if no other booking pays it).</summary>
+    /// <summary>
+    /// Where an item stands with one more booking. Bookings that pay all of an open item are a payment a person took back: they are released and wait for an
+    /// assignment again, the new one takes their place.
+    /// </summary>
+    private static Settlement Add(Settlement before, decimal amount, List<BankTransaction> others, bool automatic)
+    {
+        var paid = before.IsPaid ? before.Paid : PaidOfOpen(before.Total, before.Paid);
+        if (automatic && (before.IsPaid || !PaymentMatcher.Fits(before.Total, paid, amount)))
+        {
+            throw new InvoiceException(Text.T("Finance.Match.Changed"));
+        }
+
+        if (paid != before.Paid)
+        {
+            others.ForEach(Release);
+            others.Clear();
+        }
+
+        return new Settlement(before.Total, paid + amount, before.IsPaid || PaymentMatcher.Settles(before.Total, paid, amount));
+    }
+
+    /// <summary>Takes an assignment back: the invoice or the expense is open again, unless its other bookings pay all of it.</summary>
     public async Task UnassignAsync(BankTransaction t, CancellationToken ct = default)
     {
-        if (t.InvoiceId is { } invoiceId && !await db.BankTransaction.AnyAsync(o => o.Id != t.Id && o.InvoiceId == invoiceId, ct))
+        await using var transaction = await BeginAsync(ct);
+        if (t.InvoiceId is { } invoiceId)
         {
-            var invoice = await db.Invoice.FirstOrDefaultAsync(i => i.Id == invoiceId, ct);
-            if (invoice is { Status: InvoiceStatus.Paid })
+            var invoice = await LockInvoiceAsync(invoiceId, ct);
+            var left = await Bookings.Where(o => o.InvoiceId == invoiceId && o.Id != t.Id).SumAsync(o => o.Amount, ct);
+            if (invoice is { Status: InvoiceStatus.Paid } && !PaysAll(invoice.GrossTotal, left))
             {
                 invoice.Status = InvoiceStatus.Open;
                 invoice.PaidDate = null;
             }
         }
 
-        if (t.ExpenseId is { } expenseId && !await db.BankTransaction.AnyAsync(o => o.Id != t.Id && o.ExpenseId == expenseId, ct))
+        if (t.ExpenseId is { } expenseId)
         {
-            var expense = await db.Expense.FirstOrDefaultAsync(e => e.Id == expenseId, ct);
-            if (expense is not null)
+            var expense = await LockExpenseAsync(expenseId, ct);
+            var left = -await Bookings.Where(o => o.ExpenseId == expenseId && o.Id != t.Id).SumAsync(o => o.Amount, ct);
+            if (expense is not null && !PaysAll(expense.GrossAmount, left))
             {
                 expense.Status = ExpenseStatus.Open;
                 expense.PaidDate = null;
             }
         }
 
+        Release(t);
+        await db.SaveChangesAsync(ct);
+        await CommitAsync(transaction, ct);
+    }
+
+    private static void Release(BankTransaction t)
+    {
         t.InvoiceId = null;
         t.ExpenseId = null;
         t.State = MatchState.Open;
         t.MatchedAutomatically = false;
         t.MatchScore = 0;
-        await db.SaveChangesAsync(ct);
+    }
+
+    // The status follows from the sum of several bookings: whoever works it out holds the row of the invoice or the expense until the status is saved and reads
+    // it again once it holds it, so that two assignments at the same moment (a person and the scheduler) see each other.
+    private async Task<IDbContextTransaction?> BeginAsync(CancellationToken ct) => db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+
+    private static Task CommitAsync(IDbContextTransaction? transaction, CancellationToken ct) => transaction?.CommitAsync(ct) ?? Task.CompletedTask;
+
+    private async Task<Invoice?> LockInvoiceAsync(long id, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Invoice\" WHERE \"Id\" = {id} FOR UPDATE", ct);
+        return await FreshAsync(await db.Invoice.FirstOrDefaultAsync(i => i.Id == id, ct), ct);
+    }
+
+    private async Task<Expense?> LockExpenseAsync(long id, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Expense\" WHERE \"Id\" = {id} FOR UPDATE", ct);
+        return await FreshAsync(await db.Expense.FirstOrDefaultAsync(e => e.Id == id, ct), ct);
+    }
+
+    private async Task<T?> FreshAsync<T>(T? row, CancellationToken ct) where T : class
+    {
+        if (row is not null)
+        {
+            await db.Entry(row).ReloadAsync(ct);
+        }
+
+        return row;
     }
 
     public async Task IgnoreAsync(BankTransaction t, string? note, CancellationToken ct = default)

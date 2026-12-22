@@ -4,17 +4,24 @@ using System.Text.RegularExpressions;
 
 namespace MatBill.Core.Banking;
 
-/// <summary>Something a payment can settle: an open invoice (money comes in) or an open expense (money goes out). <see cref="Amount"/> is positive.</summary>
-public sealed record OpenItem(long Id, string Kind, string? Number, decimal Amount, string? PartyName, DateOnly Date, string? PartyIban = null);
+/// <summary>
+/// Something a payment can settle: an open invoice (money comes in) or an open expense (money goes out). <see cref="Amount"/> is positive, <see cref="Paid"/> is
+/// what earlier bookings paid of it.
+/// </summary>
+public sealed record OpenItem(long Id, string Kind, string? Number, decimal Amount, string? PartyName, DateOnly Date, string? PartyIban = null, decimal Paid = 0)
+{
+    /// <summary>What is still to pay.</summary>
+    public decimal Rest => Amount - Paid;
+}
 
 /// <summary>A booking as the matcher sees it.</summary>
 public sealed record PaymentInfo(decimal Amount, DateOnly Date, string? Name, string? Iban, string? Purpose);
 
 /// <summary>
 /// An item the booking could pay, its points and why. <see cref="Reasons"/> are text keys of the interface (<see cref="MatchReason"/>), translated by the page;
-/// <see cref="MatchReason.Number"/> takes the number of the item as its argument.
+/// <see cref="MatchReason.Number"/> takes the number of the item as its argument. <see cref="AmountFits"/>: the booking settles the item, with nothing left over.
 /// </summary>
-public sealed record MatchCandidate(OpenItem Item, int Score, IReadOnlyList<string> Reasons);
+public sealed record MatchCandidate(OpenItem Item, int Score, IReadOnlyList<string> Reasons, bool AmountFits);
 
 /// <summary>The reasons of a match as text keys (Core has no localizer: the Banking pages translate them).</summary>
 public static class MatchReason
@@ -36,15 +43,19 @@ public static class MatchReason
 }
 
 /// <summary>
-/// Finds what a booking pays. Each open item gets points: its number in the purpose (60), the exact amount (40), the amount after a discount of up to 3 % (15),
-/// the name or the IBAN of the counterparty (25), the only open item with this amount (20); a payment long before the item was written loses 30.
-/// A booking is assigned by itself when the best item has 80 points or more and 20 more than the second; below that the items are only suggested.
+/// Finds what a booking pays. Each open item gets points: its number in the purpose (60), the exact amount still to pay (40), that amount after a discount of
+/// up to 3 % (15), the name or the IBAN of the counterparty (25), the only open item with this amount (20); a payment long before the item was written loses 30.
+/// A booking is assigned by itself when the best item has 80 points or more and 20 more than the second, and only when its amount settles that item: with any
+/// other amount the item is a suggestion, however clear the number and the name are.
 /// </summary>
 public static partial class PaymentMatcher
 {
     public const int AutoThreshold = 80;
 
     public const int AutoMargin = 20;
+
+    /// <summary>The largest cash discount ("Skonto") a payment may take off and still settle the item.</summary>
+    public const decimal MaxCashDiscount = 0.03m;
 
     private static readonly HashSet<string> Noise = new(StringComparer.Ordinal)
     {
@@ -53,24 +64,25 @@ public static partial class PaymentMatcher
 
     public static IReadOnlyList<MatchCandidate> Candidates(PaymentInfo payment, IEnumerable<OpenItem> items)
     {
-        var list = items.Where(i => i.Amount > 0).ToList();
+        var list = items.Where(i => i.Rest > 0).ToList();
         var amount = Math.Abs(payment.Amount);
         var purpose = Compact(payment.Purpose);
         var nameTokens = Tokens(payment.Name);
-        var sameAmount = list.Count(i => i.Amount == amount);
+        var sameAmount = list.Count(i => i.Rest == amount);
         var result = new List<MatchCandidate>();
 
         foreach (var item in list)
         {
             var score = 0;
             var reasons = new List<string>();
+            var fits = Fits(item.Amount, item.Paid, amount);
             if (!string.IsNullOrWhiteSpace(item.Number) && Compact(item.Number) is { Length: >= 4 } number && purpose.Contains(number, StringComparison.Ordinal))
             {
                 score += 60;
                 reasons.Add(MatchReason.Number);
             }
 
-            if (item.Amount == amount)
+            if (item.Rest == amount)
             {
                 score += 40;
                 reasons.Add(MatchReason.ExactAmount);
@@ -80,7 +92,7 @@ public static partial class PaymentMatcher
                     reasons.Add(MatchReason.OnlyItemWithAmount);
                 }
             }
-            else if (amount < item.Amount && amount >= item.Amount * 0.97m)
+            else if (fits)
             {
                 score += 15;
                 reasons.Add(MatchReason.CashDiscount);
@@ -106,17 +118,30 @@ public static partial class PaymentMatcher
 
             if (score >= 25)
             {
-                result.Add(new MatchCandidate(item, score, reasons));
+                result.Add(new MatchCandidate(item, score, reasons, fits));
             }
         }
 
         return [.. result.OrderByDescending(c => c.Score).ThenBy(c => Math.Abs(c.Item.Date.DayNumber - payment.Date.DayNumber))];
     }
 
-    /// <summary>The item to assign without asking, or null when there is none that is clear enough.</summary>
+    /// <summary>
+    /// Whether a payment settles an item of which <paramref name="paid"/> was paid before: it pays all that is left, or all but a cash discount (rounded up to
+    /// the cent, as payers do). An item that is open although that much was paid before waits for its full rest: somebody did not accept the discount.
+    /// </summary>
+    public static bool Settles(decimal total, decimal paid, decimal amount)
+    {
+        var enough = total - Math.Ceiling(total * MaxCashDiscount * 100) / 100;
+        return paid + amount >= total || (paid < enough && paid + amount >= enough);
+    }
+
+    /// <summary>Whether a payment settles an item and nothing is left over: only then it is assigned without asking.</summary>
+    public static bool Fits(decimal total, decimal paid, decimal amount) => paid + amount <= total && Settles(total, paid, amount);
+
+    /// <summary>The item to assign without asking, or null when none is clear enough or the amount does not fit.</summary>
     public static MatchCandidate? Auto(IReadOnlyList<MatchCandidate> candidates)
     {
-        if (candidates.Count == 0 || candidates[0].Score < AutoThreshold)
+        if (candidates.Count == 0 || candidates[0].Score < AutoThreshold || !candidates[0].AmountFits)
         {
             return null;
         }

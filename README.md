@@ -126,7 +126,8 @@ Schlagwort zurück, verschwindet die Markierung. Eine in MatBill gelöschte Ausg
 | ![Konten und Umsätze](docs/images/banking.png) | ![Vorschläge für einen Umsatz](docs/images/bank-transaction.png) | ![Spalten eines CSV-Imports](docs/images/bank-import.png) |
 
 Kontoauszüge kommen als CSV (jede Bank, die Spalten werden erkannt und pro Konto gemerkt), CAMT oder MT940 – oder online über
-Enable Banking. Eindeutige Zahlungen werden automatisch zugeordnet und die Rechnung als bezahlt markiert; für den Rest gibt es Vorschläge.
+Enable Banking. Eindeutige Zahlungen mit passendem Betrag werden automatisch zugeordnet und die Rechnung als bezahlt markiert; für den Rest
+gibt es Vorschläge, die sagen, wenn der Betrag abweicht. Teilzahlungen zählen zusammen: bezahlt ist die Rechnung erst, wenn die Summe reicht.
 
 ### Auswertung und Export
 

@@ -13,8 +13,8 @@ namespace MatBill.Pages.Invoices;
 /// The invoice editor: the document is the interface. A draft is edited in place and saved as often as wanted; "Ausstellen" gives it its number and fixes it.
 /// An issued invoice is shown read-only with what can still happen to it: send, mark as paid, cancel, duplicate, repeat.
 /// </summary>
-public sealed class EditModel(MbDbContext db, InvoiceService invoices, RecurringService recurring, NumberService numbers, ConfigStore config, ICurrentUser current,
-    NavCounts nav, TimeProvider clock) : PageModelBase
+public sealed class EditModel(MbDbContext db, InvoiceService invoices, RecurringService recurring, NumberService numbers, MatchingService matching, ConfigStore config,
+    ICurrentUser current, NavCounts nav, TimeProvider clock) : PageModelBase
 {
     [BindProperty(SupportsGet = true)]
     public long? Id { get => _id; set => _id = value > 0 ? value : null; }
@@ -37,6 +37,14 @@ public sealed class EditModel(MbDbContext db, InvoiceService invoices, Recurring
     public bool SeriesFromThis => Series is not null && Series.SourceInvoiceId == Invoice.Id && Invoice.Id > 0;
 
     public List<MailDelivery> Deliveries { get; private set; } = [];
+
+    /// <summary>The bank bookings that pay this invoice.</summary>
+    public List<BankTransaction> Payments { get; private set; } = [];
+
+    /// <summary>Where the invoice stands with its bookings; null without one and for a cancelled invoice.</summary>
+    public Settlement? Settlement => Payments.Count > 0 && Invoice.Status is InvoiceStatus.Open or InvoiceStatus.Paid
+        ? new(Invoice.GrossTotal, Payments.Sum(p => p.Amount), Invoice.Status == InvoiceStatus.Paid)
+        : null;
 
     public string EditorView { get; private set; } = "document";
 
@@ -376,6 +384,7 @@ public sealed class EditModel(MbDbContext db, InvoiceService invoices, Recurring
         {
             View = new DocumentViewModel(InvoiceDocument.Of(Invoice, config.Current.Invoicing), company, Brand.LogoUrl(company));
             Deliveries = await db.MailDelivery.AsNoTracking().Where(m => m.InvoiceId == Invoice.Id).OrderByDescending(m => m.AttemptDate).Take(20).ToListAsync();
+            Payments = await matching.BookingsOfInvoiceAsync(Invoice.Id);
             EditorJson = "{}";
             return;
         }

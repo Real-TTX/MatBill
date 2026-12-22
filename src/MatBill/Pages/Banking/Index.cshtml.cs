@@ -32,6 +32,9 @@ public sealed class IndexModel(MbDbContext db, MatchingService matching, BankSyn
         Sums = await db.BankTransaction.GroupBy(t => t.BankAccountId).Select(g => new { g.Key, Sum = g.Sum(t => t.Amount) }).ToDictionaryAsync(x => x.Key, x => x.Sum);
         OpenCount = await db.BankTransaction.CountAsync(t => t.State == MatchState.Open);
 
+        // The list to check: what is marked as paid although its bookings add up to another amount. Only its filter needs the sums.
+        var (invoices, expenses) = Request.Query["status"] == "differs" ? await matching.PaidWithAnotherAmountAsync(HttpContext.RequestAborted) : ([], []);
+
         var spec = new ListSpec<BankTransaction>
         {
             Id = "transactions",
@@ -48,11 +51,12 @@ public sealed class IndexModel(MbDbContext db, MatchingService matching, BankSyn
             },
             Filters =
             [
-                new FilterSpec<BankTransaction>("status", L["Banking.Match"], [new("open", L["Banking.State.Open"]), new("matched", L["Banking.State.Matched"]), new("auto", L["Banking.State.Auto"]), new("ignored", L["Banking.State.Ignored"])], (q, v) => v switch
+                new FilterSpec<BankTransaction>("status", L["Banking.Match"], [new("open", L["Banking.State.Open"]), new("matched", L["Banking.State.Matched"]), new("auto", L["Banking.State.Auto"]), new("differs", L["Banking.State.Differs"]), new("ignored", L["Banking.State.Ignored"])], (q, v) => v switch
                 {
                     "open" => q.Where(t => t.State == MatchState.Open),
                     "matched" => q.Where(t => t.State == MatchState.Matched),
                     "auto" => q.Where(t => t.State == MatchState.Matched && t.MatchedAutomatically),
+                    "differs" => q.Where(t => (t.InvoiceId != null && invoices.Contains(t.InvoiceId.Value)) || (t.ExpenseId != null && expenses.Contains(t.ExpenseId.Value))),
                     _ => q.Where(t => t.State == MatchState.Ignored),
                 }),
                 new FilterSpec<BankTransaction>("direction", L["Banking.Direction"], [new("in", L["Banking.Direction.In"]), new("out", L["Banking.Direction.Out"])], (q, v) => v == "in" ? q.Where(t => t.Amount > 0) : q.Where(t => t.Amount < 0)),
@@ -72,6 +76,7 @@ public sealed class IndexModel(MbDbContext db, MatchingService matching, BankSyn
         var result = await ListBuilder.RunAsync(db.BankTransaction.AsNoTracking().Include(t => t.Invoice).Include(t => t.Expense).Include(t => t.BankAccount), Request, spec, HttpContext.RequestAborted);
         Toolbar = result.Toolbar;
         Pager = result.Pager;
+        var settlements = await matching.SettlementsAsync(result.Items, HttpContext.RequestAborted);
         var noName = L["Banking.NoName"].Value;
         var auto = L["Banking.Pill.Auto"].Value;
         var matched = L["Banking.Pill.Matched"].Value;
@@ -86,8 +91,8 @@ public sealed class IndexModel(MbDbContext db, MatchingService matching, BankSyn
             (new TableColumn(L["Common.Amount"], Numeric: true), t => Ui.Money(t.Amount)),
             (new TableColumn(L["Banking.Match"]), t => t.State switch
             {
-                MatchState.Matched when t.Invoice is not null => Ui.Concat(Ui.Pill(t.MatchedAutomatically ? auto : matched, "ok"), Ui.Text(" "), Ui.Link(t.Invoice.Number ?? invoice, $"/Invoices/Edit?id={t.InvoiceId}")),
-                MatchState.Matched when t.Expense is not null => Ui.Concat(Ui.Pill(t.MatchedAutomatically ? auto : matched, "ok"), Ui.Text(" "), Ui.Link(t.Expense.Number, $"/Expenses/Edit?id={t.ExpenseId}")),
+                MatchState.Matched when t.Invoice is not null => Ui.Concat(Ui.Pill(t.MatchedAutomatically ? auto : matched, "ok"), Ui.Text(" "), Ui.Link(t.Invoice.Number ?? invoice, $"/Invoices/Edit?id={t.InvoiceId}"), Labels.DifferenceLine(settlements.GetValueOrDefault(t.Id))),
+                MatchState.Matched when t.Expense is not null => Ui.Concat(Ui.Pill(t.MatchedAutomatically ? auto : matched, "ok"), Ui.Text(" "), Ui.Link(t.Expense.Number, $"/Expenses/Edit?id={t.ExpenseId}"), Labels.DifferenceLine(settlements.GetValueOrDefault(t.Id))),
                 MatchState.Ignored => Ui.Pill(ignored, "plain"),
                 _ => Ui.Pill(open, "warn"),
             }),

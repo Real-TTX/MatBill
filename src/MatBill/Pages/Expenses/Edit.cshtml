@@ -47,10 +47,11 @@ else if (e?.NeedsReview == true)
                 <mb-switch for="Input.Paid" label="@L["Expenses.Edit.Paid"]" full="true" />
                 <mb-input for="Input.PaidDate" label="@L["Expenses.Edit.PaidDate"]" type="date" show-if="Input.Paid" show-value="true" />
             </div>
-            @if (Model.Payment is { } p)
+            @foreach (var p in Model.Payments)
             {
-                <p class="mat-hint">@L["Expenses.Edit.PaidBy", Fmt.Date(p.BookingDate), p.BankAccount?.Name ?? ""] (<a href="/Banking/Transaction?id=@p.Id">@L["Expenses.Edit.ViewTransaction"]</a>).</p>
+                <p class="mat-hint">@L["Expenses.Edit.PaidBy", Fmt.Date(p.BookingDate), p.BankAccount?.Name ?? "", Fmt.Money(-p.Amount)]@if (p.BankAccount?.UpdateState != MatBill.Data.UpdateState.Deleted) {<text> (<a href="/Banking/Transaction?id=@p.Id">@L["Expenses.Edit.ViewTransaction"]</a>)</text>}.</p>
             }
+            @Labels.DifferenceLine(Model.Settlement)
         </mb-card>
 
         <mb-card title="@L["Expenses.Edit.FileAndNote"]" icon="paperclip">

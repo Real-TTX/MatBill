@@ -130,7 +130,14 @@ Test changes by **rebuilding the container and redeploying the stack**. Wait for
   changes nothing. `PaperSyncTests` (a fake MatPaper), `PaperTrialTests` (a real one: `MATBILL_PAPER_URL`, `MATBILL_PAPER_KEY`, `MATBILL_PAPER_TAGS`, `MATBILL_PAPER_TYPE`).
 - **Banking:** a transaction's `Amount` is signed (credit > 0). `ImportKey` (`ref:` bank reference, else `fp:` sha256 fingerprint + occurrence) is unique per account, so a
   statement imported twice adds nothing. `PaymentMatcher` scores candidates (number in purpose 60, exact amount 40, unique amount 20, skonto ≤ 3 % 15, name/IBAN 25,
-  paid before the document −30); `Auto` assigns at ≥ 80 with a lead of 20. Assigning marks the invoice/expense paid, unassigning reopens it. No partial payments.
+  paid before the document −30); `Auto` assigns at ≥ 80 with a lead of 20 and **only when the amount settles the item** (`PaymentMatcher.Settles`: all that is still open, or
+  that less a discount of up to 3 %); with any other amount it stays a suggestion that says the difference. The bookings of an invoice/expense add up
+  (`MatchingService.AssignAsync` returns the `Settlement`): paid when they settle it, on the day of the last one, open until then (a part payment has no status of its own);
+  unassigning reopens it unless the others pay all of it. An item that is open although its bookings pay all of it was reopened by a person (a returned payment): they no longer
+  count and the next assignment releases them. The row of the item is locked while its status is worked out, and an automatic assignment checks the amount again under that
+  lock. Bookings of a removed account still count as payments.
+  `Labels.Difference`/`DifferenceLine` say what is off; the filter `/Banking?status=differs` and `scripts/check-bank-matches.sql` (read only) list what is marked paid with
+  another amount, left by versions that did not compare it. `BankMatchTests`.
   Online: Enable Banking (JWT RS256 signed with the app's key, `kid` = app id; the key is stored protected in `BankingConfig`), sync every `SyncHours` by `BankingScheduler`.
 - **Small business** (`CompanyConfig.SmallBusiness`, § 19 UStG; `PageModelBase.SmallBusiness` in pages): documents get `TaxExempt` (no tax rows, no subtotal, the note,
   category E in the e-invoice), the editor hides the tax column (`is-exempt`), products and settings leave out tax rates, expenses count **gross** with no input tax

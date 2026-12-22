@@ -105,6 +105,8 @@
   "Invoices.Edit.DueOn": { "en": "Due on", "de": "Fällig am" },
   "Invoices.Edit.OverdueDays": { "en": "overdue for {0} days", "de": "seit {0} Tagen überfällig" },
   "Invoices.Edit.PaidOn": { "en": "Paid on", "de": "Bezahlt am" },
+  "Invoices.Edit.Received": { "en": "Received", "de": "Eingegangen" },
+  "Invoices.Edit.ReceivedOn": { "en": "{0} on {1}", "de": "{0} am {1}" },
   "Invoices.Edit.CancelledAt": { "en": "Cancelled", "de": "Storniert" },
   "Invoices.Edit.Cancels": { "en": "Cancels", "de": "Storno zu" },
   "Invoices.Edit.CancelledBy": { "en": "Cancelled by", "de": "Storniert durch" },

@@ -8,6 +8,7 @@
 
   "Finance.Match.InvoiceGone": { "en": "The invoice no longer exists.", "de": "Die Rechnung gibt es nicht mehr." },
   "Finance.Match.ExpenseGone": { "en": "The expense no longer exists.", "de": "Die Ausgabe gibt es nicht mehr." },
+  "Finance.Match.Changed": { "en": "The amount no longer fits.", "de": "Der Betrag passt nicht mehr." },
 
   "Finance.EnableBanking.NotConfigured": { "en": "Enable Banking is not set up (Settings › Banking).", "de": "Enable Banking ist nicht eingerichtet (Einstellungen › Banking)." },
   "Finance.EnableBanking.InvalidKey": { "en": "The private key is not a valid RSA key in PEM format.", "de": "Der private Schlüssel ist kein gültiger RSA-Schlüssel im PEM-Format." },

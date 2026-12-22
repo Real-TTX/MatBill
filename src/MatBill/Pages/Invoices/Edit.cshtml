@@ -159,6 +159,19 @@
                             {
                                 <dt>@L["Invoices.Edit.PaidOn"]</dt><dd>@Fmt.Date(invoice.PaidDate)</dd>
                             }
+                            @if (Model.Payments.Count > 0)
+                            {
+                                <dt>@L["Invoices.Edit.Received"]</dt>
+                                <dd>
+                                    @foreach (var p in Model.Payments)
+                                    {
+                                        var received = L["Invoices.Edit.ReceivedOn", Fmt.Money(p.Amount), Fmt.Date(p.BookingDate)].Value;
+                                        @* the bookings of a removed account have no page any more *@
+                                        <div>@(p.BankAccount?.UpdateState == MatBill.Data.UpdateState.Deleted ? Ui.Text(received) : Ui.Link(received, $"/Banking/Transaction?id={p.Id}"))</div>
+                                    }
+                                    @Labels.DifferenceLine(Model.Settlement)
+                                </dd>
+                            }
                             @if (invoice.Status == InvoiceStatus.Cancelled)
                             {
                                 <dt>@L["Invoices.Edit.CancelledAt"]</dt><dd>@Fmt.Moment(invoice.CancelledDate)@(invoice.CancelReason is null ? "" : $" · {invoice.CancelReason}")</dd>
