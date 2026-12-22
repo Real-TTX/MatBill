@@ -89,8 +89,15 @@ Versions: releases `<major>.<minor>.<build>-<date>` (from `main`), `nightly-<bui
   `MATBILL__Server__PublicUrl` must be set to the address people use. *Banking › Bank verbinden*: choose the bank, consent at the bank; the consent is requested for
   90 days (the bank may shorten it); MatBill notifies a week before it expires and when it has expired. Bookings are fetched every *SyncHours* hours (default 6) and on *Abrufen*.
   The key is stored encrypted with the data protection keys (`/data/keys`).
-- **Assignment**: with *Automatisch zuordnen* on, a booking that clearly names an open invoice or expense (number in the purpose, amount, name/IBAN) is assigned and the
-  document marked paid. Everything else waits under *Banking › offen* with suggestions. Partial payments are not split: assign the booking and mark the rest by hand.
+- **Assignment**: with *Automatisch zuordnen* on, a booking that clearly names an open invoice or expense (number in the purpose, name/IBAN) and pays exactly what is open,
+  or that less a cash discount of up to 3 %, is assigned and the document marked paid. Everything else waits under *Banking › offen* with suggestions; a suggestion says when
+  the amount differs.
+- **Part payments**: several bookings can be assigned to one invoice or expense. It is marked paid when they reach its amount (less the same discount); until then it stays
+  open and shows what is missing. One booking cannot be split over several documents.
+- **Paid with another amount**: versions before this rule marked a document paid whatever came in. *Banking*, filter *Bezahlt, Betrag weicht ab*, lists what is marked paid
+  although its bookings add up to another amount (discounts and overpayments too); *Zuordnung aufheben* on the booking opens the document again. The report by payment (Ist)
+  counted such an invoice in full on the day it was marked paid. The same list straight from the database of any version, it only reads:
+  `docker exec -i <database container> psql -U postgres -d matbill < scripts/check-bank-matches.sql`
 
 ## Report and export
 

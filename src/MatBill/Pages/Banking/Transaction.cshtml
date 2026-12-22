@@ -7,6 +7,8 @@
     var kind = incoming ? "invoice" : "expense";
     var categories = Model.Categories;
     var noNumber = L["Banking.Transaction.NoNumber"].Value;
+    // the amount of an open item, and what is left of it once a part is paid
+    string Amount(OpenItem o) => Fmt.Money(o.Amount) + (o.Paid == 0 ? "" : " · " + L["Banking.Rest", Fmt.Money(o.Rest)].Value);
 }
 
 <div class="mb-split">
@@ -28,14 +30,14 @@
             <mb-card title="@L["Banking.Transaction.Matched"]" icon="check-circle" sub="@(t.MatchedAutomatically ? L["Banking.Transaction.MatchedAuto", t.MatchScore] : L["Banking.Transaction.MatchedByHand"])">
                 @if (t.Invoice is { } i)
                 {
-                    <p>@L["Banking.Transaction.MatchedInvoice.Before"] <a href="/Invoices/Edit?id=@i.Id">@i.Number</a> @L["Banking.Transaction.MatchedInvoice.After", i.RecipientName ?? "", Fmt.Money(i.GrossTotal), Labels.Of(i.Status)]</p>
+                    <p>@L["Banking.Transaction.MatchedInvoice.Before"] <a href="/Invoices/Edit?id=@i.Id">@i.Number</a> @L["Banking.Transaction.MatchedInvoice.After", i.RecipientName ?? "", Fmt.Money(i.GrossTotal), Labels.Of(i.Status)]@Labels.DifferenceLine(Model.Settlement)</p>
                 }
                 else if (t.Expense is { } e)
                 {
-                    <p>@L["Banking.Transaction.MatchedExpense.Before"] <a href="/Expenses/Edit?id=@e.Id">@e.Number</a> @L["Banking.Transaction.MatchedExpense.After", e.Supplier, Fmt.Money(e.GrossAmount)]</p>
+                    <p>@L["Banking.Transaction.MatchedExpense.Before"] <a href="/Expenses/Edit?id=@e.Id">@e.Number</a> @L["Banking.Transaction.MatchedExpense.After", e.Supplier, Fmt.Money(e.GrossAmount), e.Status == ExpenseStatus.Paid ? L["Expenses.Status.Paid"].Value : L["Expenses.Status.Open"].Value]@Labels.DifferenceLine(Model.Settlement)</p>
                 }
                 <form method="post" class="mat-actions">
-                    <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Unassign" asp-route-id="@t.Id" data-confirm="@(incoming ? L["Banking.Transaction.Unassign.ConfirmInvoice"] : L["Banking.Transaction.Unassign.ConfirmExpense"])" data-confirm-ok="@L["Banking.Transaction.Unassign.Ok"]">@Ui.Icon("undo")<span>@L["Banking.Transaction.Unassign"]</span></button>
+                    <button type="submit" class="mat-btn mat-btn--secondary" asp-page-handler="Unassign" asp-route-id="@t.Id" data-confirm="@(!Model.Reopens ? L["Banking.Transaction.Unassign.Confirm"] : incoming ? L["Banking.Transaction.Unassign.ConfirmInvoice"] : L["Banking.Transaction.Unassign.ConfirmExpense"])" data-confirm-ok="@L["Banking.Transaction.Unassign.Ok"]">@Ui.Icon("undo")<span>@L["Banking.Transaction.Unassign"]</span></button>
                 </form>
             </mb-card>
         }
@@ -55,11 +57,16 @@
                     <ul class="mb-notes">
                         @foreach (var c in Model.Candidates.Take(6))
                         {
+                            var off = Math.Abs(t.Amount) - c.Item.Rest;
                             <li class="mb-note">
-                                <span class="mb-score @(c.Score >= 80 ? "is-high" : c.Score >= 50 ? "is-mid" : "")">@c.Score</span>
+                                <span class="mb-score @(c.Score >= 80 && c.AmountFits ? "is-high" : c.Score >= 50 ? "is-mid" : "")">@c.Score</span>
                                 <div class="mb-note__body">
-                                    <span class="mb-note__title">@(c.Item.Number ?? noNumber) · @c.Item.PartyName · @Fmt.Money(c.Item.Amount)</span>
+                                    <span class="mb-note__title">@(c.Item.Number ?? noNumber) · @c.Item.PartyName · @Amount(c.Item)</span>
                                     <span class="mb-note__meta">@string.Join(" · ", c.Reasons.Select(r => r == MatchReason.Number ? L[r, c.Item.Number ?? ""].Value : L[r].Value))</span>
+                                    @if (!c.AmountFits)
+                                    {
+                                        <span class="mb-note__meta"><span class="mb-warn-text">@L["Banking.Difference", off < 0 ? L["Banking.Difference.TooLittle", Fmt.Money(-off)].Value : L["Banking.Difference.TooMuch", Fmt.Money(off)].Value]</span></span>
+                                    }
                                 </div>
                                 <form method="post">
                                     <input type="hidden" name="kind" value="@kind" />
@@ -88,7 +95,7 @@
                             <div class="mat-picker__options" hidden>
                                 @foreach (var o in Model.AllOpen.OrderBy(o => o.PartyName))
                                 {
-                                    <button type="button" class="mat-picker__option" data-value="@o.Id"><span class="mat-picker__text"><span class="mat-picker__name">@o.PartyName · @Fmt.Money(o.Amount)</span><span class="mat-picker__desc">@L["Banking.Transaction.ItemOf", o.Number ?? noNumber, Fmt.Date(o.Date)]</span></span></button>
+                                    <button type="button" class="mat-picker__option" data-value="@o.Id"><span class="mat-picker__text"><span class="mat-picker__name">@o.PartyName · @Amount(o)</span><span class="mat-picker__desc">@L["Banking.Transaction.ItemOf", o.Number ?? noNumber, Fmt.Date(o.Date)]</span></span></button>
                                 }
                             </div>
                         </div>

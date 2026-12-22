@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using MatBill.Core.Banking;
 
@@ -202,4 +203,49 @@ public sealed class PaymentMatcherTests
         Assert.True(skonto[0].Score >= 80);
         Assert.Contains(MatchReason.CashDiscount, skonto[0].Reasons);
     }
+
+    [Fact]
+    public void An_amount_that_does_not_fit_is_never_assigned_by_itself_however_clear_the_number_and_the_name_are()
+    {
+        // 10 € with the number and the name of an invoice over 2,856 €
+        var candidates = PaymentMatcher.Candidates(new PaymentInfo(10m, new DateOnly(2026, 10, 15), "Studio Nord GmbH", null, "Rechnung RE-2026-0004"), [Nord, Mueller, Alex]);
+        Assert.Equal(1, candidates[0].Item.Id); // still the first suggestion
+        Assert.True(candidates[0].Score >= PaymentMatcher.AutoThreshold);
+        Assert.False(candidates[0].AmountFits);
+        Assert.Null(PaymentMatcher.Auto(candidates));
+    }
+
+    [Fact]
+    public void What_was_paid_before_counts_the_rest_is_the_amount_to_match()
+    {
+        var part = Nord with { Paid = 1000m };
+        var rest = PaymentMatcher.Candidates(new PaymentInfo(1856m, new DateOnly(2026, 10, 15), "Studio Nord GmbH", null, "Rest RE-2026-0004"), [part, Mueller]);
+        Assert.Contains(MatchReason.ExactAmount, rest[0].Reasons);
+        Assert.Equal(1, PaymentMatcher.Auto(rest)?.Item.Id);
+
+        // the whole amount once more is too much now, and what is paid in full is no candidate at all
+        Assert.Null(PaymentMatcher.Auto(PaymentMatcher.Candidates(new PaymentInfo(2856m, new DateOnly(2026, 10, 15), "Studio Nord GmbH", null, "RE-2026-0004"), [part, Mueller])));
+        Assert.Empty(PaymentMatcher.Candidates(new PaymentInfo(2856m, new DateOnly(2026, 10, 15), "Studio Nord GmbH", null, "RE-2026-0004"), [Nord with { Paid = 2856m }]));
+    }
+
+    [Theory]
+    [InlineData("1190", "0", "1190", true)]
+    [InlineData("1190", "0", "1200", true)] // more than enough
+    [InlineData("1190", "0", "1154.30", true)] // 3 % cash discount
+    [InlineData("1190", "0", "1154.29", false)]
+    [InlineData("99.99", "0", "96.99", true)] // 3 % are 2.9997: a payer takes off 3.00
+    [InlineData("99.99", "0", "96.98", false)]
+    [InlineData("1000", "400", "600", true)]
+    [InlineData("1000", "400", "570", true)] // the discount is taken off the last part
+    [InlineData("1000", "400", "569.99", false)]
+    [InlineData("1000", "970", "29.99", false)] // open although 3 % less was paid: the discount was not accepted
+    [InlineData("1000", "970", "30", true)]
+    public void An_item_is_settled_by_its_amount_or_all_but_a_cash_discount(string total, string paid, string amount, bool settled)
+    {
+        Assert.Equal(settled, PaymentMatcher.Settles(Money(total), Money(paid), Money(amount)));
+        // an amount fits when it settles the item and nothing is left over
+        Assert.Equal(settled && Money(paid) + Money(amount) <= Money(total), PaymentMatcher.Fits(Money(total), Money(paid), Money(amount)));
+    }
+
+    private static decimal Money(string amount) => decimal.Parse(amount, CultureInfo.InvariantCulture);
 }

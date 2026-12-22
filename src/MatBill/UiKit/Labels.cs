@@ -1,6 +1,9 @@
+using System.Net;
+using MatBill.Core.Banking;
 using MatBill.Domain.Billing;
 using MatBill.Data.Entities;
 using MatBill.Localization;
+using MatBill.Services;
 using Microsoft.AspNetCore.Html;
 
 namespace MatBill.UiKit;
@@ -32,6 +35,34 @@ public static class Labels
                 InvoiceStatus.Paid => Ui.Pill(Of(invoice.Status), "ok"),
                 _ => Ui.Pill(Of(invoice.Status), "plain"),
             };
+
+    /// <summary>
+    /// What the bookings of an invoice or an expense are off by: "10.00 € still open" while it is open; once it is paid "10.00 € less (cash discount)",
+    /// "10.00 € too little" or "10.00 € too much". Null when they meet its amount.
+    /// </summary>
+    public static string? Difference(Settlement s)
+    {
+        var missing = s.Total - s.Paid;
+        return missing == 0 ? null
+            : missing < 0 ? Text.T("Banking.Difference.TooMuch", Fmt.Money(-missing))
+            : !s.IsPaid ? Text.T("Banking.Rest", Fmt.Money(missing))
+            : IsDiscount(s) ? Text.T("Banking.Difference.Discount", Fmt.Money(missing))
+            : Text.T("Banking.Difference.TooLittle", Fmt.Money(missing));
+    }
+
+    /// <summary>The difference as a small line of its own, red when the item is paid with too little or too much; nothing when the amounts meet.</summary>
+    public static IHtmlContent DifferenceLine(Settlement? s)
+    {
+        if (s is null || Difference(s) is not { } text)
+        {
+            return HtmlString.Empty;
+        }
+
+        var quiet = s.Paid < s.Total && (!s.IsPaid || IsDiscount(s));
+        return new HtmlString($"<small class=\"mb-sub {(quiet ? "mat-muted" : "mb-warn-text")}\">{WebUtility.HtmlEncode(text)}</small>");
+    }
+
+    private static bool IsDiscount(Settlement s) => s.IsPaid && s.Paid < s.Total && PaymentMatcher.Settles(s.Total, 0, s.Paid);
 
     public static string Of(RecurrenceInterval i) => i switch
     {

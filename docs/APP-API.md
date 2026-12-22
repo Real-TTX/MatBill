@@ -179,5 +179,5 @@ These fields of ThixBill's format are not kept by MatBill (answered as written h
 ## Not there (yet)
 
 - Changing the company (settings) or the logo through the API.
-- Part payments (MatBill knows none, also not in banking).
+- Part payments: refused here. In banking the bookings of an invoice add up until they pay it; an app sees nothing of that, the invoice is `Open` without `payments` until then.
 - A push of changes: the app asks `/changes` every few seconds.

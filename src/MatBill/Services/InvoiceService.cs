@@ -383,7 +383,9 @@ public sealed class InvoiceService(MbDbContext db, ConfigStore config, NumberSer
             throw new InvoiceException(Text.T("Billing.Invoice.OnlyIssuedCanCancel"));
         }
 
-        var wasPaid = invoice.Status == InvoiceStatus.Paid;
+        // part payments are paid back too: such an invoice is still open, only its bookings tell
+        var booked = await db.BankTransaction.IgnoreQueryFilters().Where(t => t.InvoiceId == invoice.Id).SumAsync(t => t.Amount, ct);
+        var wasPaid = invoice.Status == InvoiceStatus.Paid || MatchingService.PaidOfOpen(invoice.GrossTotal, booked) > 0;
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var cancellation = NewDraft();
         cancellation.Kind = InvoiceKind.Cancellation;

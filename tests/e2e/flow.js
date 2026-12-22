@@ -275,6 +275,7 @@ async function confirmDialog(page) {
   await page.locator('#transaction-table tbody tr a').first().click();
   await page.waitForLoadState('networkidle');
   check(await page.locator('h1').count() === 1, 'a booking opens with its suggestions');
+  check(await page.locator('.mb-notes', { hasText: 'Betrag weicht ab' }).count() === 1, 'one euro for a whole invoice is only suggested, with the difference');
   await shot(page, 'bank-transaction');
 
   console.log('Report and export');

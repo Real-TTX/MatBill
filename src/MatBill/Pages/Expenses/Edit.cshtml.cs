@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MatBill.Pages.Expenses;
 
-/// <summary>One expense: the receipt beside the form, supplier, category, amounts (gross or net, the rest is worked out), paid or open, the booking that paid it.</summary>
+/// <summary>One expense: the receipt beside the form, supplier, category, amounts (gross or net, the rest is worked out), paid or open, the bookings that paid it.</summary>
 public sealed class EditModel(MbDbContext db, ExpenseService expenses, MatchingService matching, NavCounts nav, ActivityLogger log, Configuration.ConfigStore config) : PageModelBase
 {
     /// <summary>The document in MatPaper this expense was taken from (opened in the browser), or null.</summary>
@@ -63,7 +63,11 @@ public sealed class EditModel(MbDbContext db, ExpenseService expenses, MatchingS
 
     public Expense? Expense { get; private set; }
 
-    public BankTransaction? Payment { get; private set; }
+    /// <summary>The bank bookings that pay this expense.</summary>
+    public List<BankTransaction> Payments { get; private set; } = [];
+
+    /// <summary>Where the expense stands with its bookings; null without one.</summary>
+    public Settlement? Settlement => Expense is { } e && Payments.Count > 0 ? new(e.GrossAmount, -Payments.Sum(p => p.Amount), e.Status == ExpenseStatus.Paid) : null;
 
     public IReadOnlyList<string> Categories => expenses.Categories;
 
@@ -183,7 +187,7 @@ public sealed class EditModel(MbDbContext db, ExpenseService expenses, MatchingS
         Suppliers = await expenses.SuppliersAsync();
         if (Expense is not null)
         {
-            Payment = await db.BankTransaction.AsNoTracking().Include(t => t.BankAccount).FirstOrDefaultAsync(t => t.ExpenseId == Expense.Id);
+            Payments = await matching.BookingsOfExpenseAsync(Expense.Id);
         }
     }
 

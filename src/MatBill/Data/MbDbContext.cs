@@ -237,6 +237,7 @@ public class MbDbContext(DbContextOptions<MbDbContext> options, ICurrentUser cur
             e.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Expense).WithMany().HasForeignKey(x => x.ExpenseId).OnDelete(DeleteBehavior.SetNull);
             // Removing an account is a soft delete: its bookings stay in the table but count nowhere (list, badge, dashboard, matcher), not only where the account is included.
+            // Only what they paid of an invoice or an expense stays paid (MatchingService adds them up without this filter).
             e.HasQueryFilter(x => x.BankAccount!.UpdateState != UpdateState.Deleted);
         });
         b.Entity<BankImport>().HasOne(x => x.BankAccount).WithMany().HasForeignKey(x => x.BankAccountId).OnDelete(DeleteBehavior.Cascade);

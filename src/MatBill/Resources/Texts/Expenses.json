@@ -64,7 +64,7 @@
   "Expenses.Edit.DueDate": { "en": "Due on (optional)", "de": "Fällig am (optional)" },
   "Expenses.Edit.Paid": { "en": "Paid", "de": "Bezahlt" },
   "Expenses.Edit.PaidDate": { "en": "Paid on", "de": "Bezahlt am" },
-  "Expenses.Edit.PaidBy": { "en": "Paid by the transaction of {0} on “{1}”", "de": "Bezahlt durch die Buchung vom {0} auf „{1}“" },
+  "Expenses.Edit.PaidBy": { "en": "{2} paid by the transaction of {0} on “{1}”", "de": "{2} bezahlt durch die Buchung vom {0} auf „{1}“" },
   "Expenses.Edit.ViewTransaction": { "en": "view transaction", "de": "Umsatz ansehen" },
   "Expenses.Edit.FileAndNote": { "en": "File and note", "de": "Datei und Notiz" },
   "Expenses.Edit.UploadReceipt": { "en": "Upload receipt", "de": "Beleg hochladen" },
