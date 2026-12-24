@@ -64,6 +64,8 @@
   "Api.HowTo.Answers": { "en": "Answers: 201 created, 200 already there (same reference), 400 incomplete, 401 no valid key, 403 not allowed, 404 unknown, 409 still a draft, 429 too many calls.", "de": "Antworten: 201 angelegt, 200 schon vorhanden (gleiche Referenz), 400 unvollständig, 401 kein gültiger Schlüssel, 403 nicht erlaubt, 404 unbekannt, 409 noch ein Entwurf, 429 zu viele Aufrufe." },
   "Api.Link.Title": { "en": "Connect a device", "de": "Gerät verbinden" },
   "Api.Link.Sub": { "en": "An app such as ThixBill asks to open MatBill as its library: compare the code and allow it.", "de": "Eine App wie ThixBill möchte MatBill als Bibliothek öffnen: Code vergleichen und erlauben." },
+  "Api.Link.Title.Data": { "en": "Connect an app", "de": "App verbinden" },
+  "Api.Link.Sub.Data": { "en": "{0} asks to read data for evaluations: compare the code and allow it.", "de": "{0} möchte Daten für Auswertungen lesen: Code vergleichen und erlauben." },
   "Api.Link.New": { "en": "Connect a device", "de": "Gerät verbinden" },
   "Api.Link.Question": { "en": "Allow {0}?", "de": "{0} erlauben?" },
   "Api.Link.Explain": { "en": "{0} on the computer “{1}” may then read and change everything in MatBill, like a program of yours: customers, products, invoices, quotes, series and expenses.", "de": "{0} auf dem Computer „{1}“ darf dann in MatBill alles lesen und ändern wie ein Programm von dir: Kunden, Artikel, Rechnungen, Angebote, Serien und Ausgaben." },

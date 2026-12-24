@@ -1,3 +1,4 @@
+using MatBill.Data.Entities;
 using MatBill.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -24,8 +25,8 @@ public sealed class LinkModel(AppSignInService devices, ICurrentUser user) : Pag
 
     public async Task OnGetAsync()
     {
-        Heading();
         Waiting = await devices.FindAsync(Code, HttpContext.RequestAborted);
+        Heading(Waiting);
         if (!string.IsNullOrWhiteSpace(Code) && Waiting is null)
         {
             ModelState.AddModelError(nameof(Code), L["Api.Link.Unknown"]);
@@ -38,8 +39,8 @@ public sealed class LinkModel(AppSignInService devices, ICurrentUser user) : Pag
 
     private async Task<IActionResult> DecideAsync(bool allow)
     {
-        Heading();
         var waiting = await devices.FindAsync(Code, HttpContext.RequestAborted);
+        Heading(waiting);
         var decision = user.UserId is { } id ? await devices.DecideAsync(id, Code, allow, HttpContext.RequestAborted) : DeviceDecision.Unknown;
         switch (decision)
         {
@@ -57,5 +58,10 @@ public sealed class LinkModel(AppSignInService devices, ICurrentUser user) : Pag
         return Page();
     }
 
-    private void Heading() => Head(L["Api.Link.Title"], L["Api.Link.Sub"], (L["Admin.Settings"], null), (L["Api.Title"], "/Admin/Api"), (L["Api.Link.Title"], null));
+    private void Heading(DeviceRequest? waiting)
+    {
+        var data = waiting is { Scope: DeviceScope.Data };
+        string title = L[data ? "Api.Link.Title.Data" : "Api.Link.Title"];
+        Head(title, data ? L["Api.Link.Sub.Data", waiting!.AppName] : L["Api.Link.Sub"], (L["Admin.Settings"], null), (L["Api.Title"], "/Admin/Api"), (title, null));
+    }
 }

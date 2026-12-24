@@ -28,12 +28,12 @@ public sealed class DataTableService(MbDbContext db, ConfigStore config, TimePro
     private static readonly Table[] Tables =
     [
         new("customers", "id", null,
-            [new("id", "whole", true), new("number", "text"), new("name", "text"), new("kind", "text"), new("postalCode", "text"), new("city", "text"), new("country", "text"), new("since", "date")]),
+            [new("id", "whole", true), new("number", "text", Label: "customerNumber"), new("name", "text", Label: "customer"), new("kind", "text"), new("postalCode", "text"), new("city", "text"), new("country", "text"), new("since", "date")]),
         new("products", "id", null,
-            [new("id", "whole", true), new("sku", "text"), new("name", "text"), new("kind", "text"), new("unit", "text"), new("price", "decimal"), new("taxRate", "decimal"), new("active", "yesno")]),
+            [new("id", "whole", true), new("sku", "text"), new("name", "text", Label: "product"), new("kind", "text"), new("unit", "text"), new("price", "decimal"), new("taxRate", "decimal"), new("active", "yesno")]),
         new("invoices", "id", null,
             [
-                new("id", "whole", true), new("customerId", "whole", true), new("number", "text"), new("kind", "text"), new("status", "text"), new("issued", "yesno"), new("open", "yesno"), new("cancelled", "yesno"),
+                new("id", "whole", true), new("customerId", "whole", true), new("number", "text", Label: "invoiceNumber"), new("kind", "text"), new("status", "text"), new("issued", "yesno"), new("open", "yesno"), new("cancelled", "yesno"),
                 new("date", "date"), new("dueDate", "date"), new("paidDate", "date"), new("recipient", "text"), new("net", "decimal"), new("tax", "decimal"), new("gross", "decimal"), new("fromSeries", "yesno"),
             ]),
         new("invoiceLines", "id", "invoiceId",
@@ -44,12 +44,13 @@ public sealed class DataTableService(MbDbContext db, ConfigStore config, TimePro
         new("payments", "id", null, [new("id", "text", true), new("invoiceId", "whole", true), new("date", "date"), new("amount", "decimal"), new("booked", "yesno")]),
         new("expenses", "id", null,
             [
-                new("id", "whole", true), new("number", "text"), new("date", "date"), new("supplier", "text"), new("category", "text"), new("net", "decimal"), new("tax", "decimal"), new("gross", "decimal"),
+                new("id", "whole", true), new("number", "text", Label: "expenseNumber"), new("date", "date"), new("supplier", "text"), new("category", "text"), new("net", "decimal"), new("tax", "decimal"), new("gross", "decimal"),
                 new("paid", "yesno"), new("dueDate", "date"), new("paidDate", "date"), new("toReview", "yesno"),
             ]),
     ];
 
-    private sealed record Column(string Name, string Type, bool Hidden = false);
+    /// <param name="Label">The text that names it, when its own name would say too little beside other tables.</param>
+    private sealed record Column(string Name, string Type, bool Hidden = false, string? Label = null);
 
     private sealed record Table(string Name, string Key, string? ReplaceBy, Column[] Columns);
 
@@ -89,7 +90,7 @@ public sealed class DataTableService(MbDbContext db, ConfigStore config, TimePro
             Tables = Tables.Select(t => new
             {
                 t.Name, Label = Text.T($"Data.Table.{t.Name}"), Description = Text.T($"Data.Table.{t.Name}.Text"), t.Key, t.ReplaceBy,
-                Columns = t.Columns.Select(c => new { c.Name, Label = Text.T($"Data.Column.{c.Name}"), c.Type, c.Hidden }),
+                Columns = t.Columns.Select(c => new { c.Name, Label = Text.T($"Data.Column.{c.Label ?? c.Name}"), c.Type, c.Hidden }),
             }),
             Relationships = new[]
             {
