@@ -39,7 +39,7 @@ RFC 8628 in short, as MatPhoto and MatPaper do it for their apps (`Services/AppS
 
 The key belongs to a new client named „ThixBill · ANNA-PC“ (`ApiClient.App`, `ApiClient.DeviceName`) with the app right only. It is listed under
 *Einstellungen › API* (pill „Gerät“) and revoked there like any other. A new sign-in of the same app on the same computer revokes the client it had.
-At most 50 connected devices. A MatBill from before this answers `device/start` with `401 invalid_key`.
+At most 50 connected devices. MatBi signs in the same way on another path and gets a key that only reads tables ([DATA-API.md](DATA-API.md)). A MatBill from before this answers `device/start` with `401 invalid_key`.
 
 ## Identities and revisions
 

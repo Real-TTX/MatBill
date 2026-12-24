@@ -26,10 +26,10 @@ else if (Model.Waiting is { } waiting)
         <input type="hidden" name="Code" value="@waiting.UserCode" />
         <mb-summary />
         <mb-card title="@L["Api.Link.Question", waiting.AppName]" icon="monitor">
-            <p>@L["Api.Link.Explain", waiting.AppName, waiting.DeviceName]</p>
+            <p>@L[waiting.Scope == MatBill.Data.Entities.DeviceScope.Data ? "Api.Link.Explain.Data" : "Api.Link.Explain", waiting.AppName, waiting.DeviceName]</p>
             <dl class="mb-link-facts">
                 <dt>@L["Api.Link.App"]</dt><dd>@waiting.AppName</dd>
-                <dt>@L["Api.Link.Device"]</dt><dd>@waiting.DeviceName</dd>
+                <dt>@L[waiting.Scope == MatBill.Data.Entities.DeviceScope.Data ? "Api.Link.Place" : "Api.Link.Device"]</dt><dd>@waiting.DeviceName</dd>
                 <dt>@L["Api.Link.Code"]</dt><dd class="mat-mono mb-link-code" id="link-code">@waiting.UserCode</dd>
             </dl>
             <p class="mat-hint">@L["Api.Link.Compare"]</p>

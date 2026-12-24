@@ -260,6 +260,7 @@ public class MbDbContext(DbContextOptions<MbDbContext> options, ICurrentUser cur
             e.Property(x => x.UserCode).HasMaxLength(9);
             e.Property(x => x.App).HasMaxLength(40);
             e.Property(x => x.DeviceName).HasMaxLength(120);
+            e.Property(x => x.Scope).HasMaxLength(10).HasDefaultValue(DeviceScope.App);
         });
 
         b.Entity<StoredFile>().HasIndex(x => x.Token).IsUnique();

@@ -37,8 +37,15 @@ public static class AppApi
 
     public static void MapAppApi(this WebApplication app)
     {
-        // The sign-in of a device in the browser (docs/APP-API.md, "Signing in a device"): before there is a key, so without the key filter.
-        var device = app.MapGroup("/api/app/v1/device").AllowAnonymous().DisableAntiforgery().RequireRateLimiting(DeviceRatePolicy);
+        MapDeviceSignIn(app, "/api/app/v1/device", DeviceScope.App);
+        MapLibrary(app);
+    }
+
+    /// <summary>The sign-in of a device in the browser (docs/APP-API.md, "Signing in a device"): before there is a key, so without the key filter.</summary>
+    /// <param name="scope">What the key may do that an administrator allows here.</param>
+    internal static void MapDeviceSignIn(WebApplication app, string root, DeviceScope scope)
+    {
+        var device = app.MapGroup(root).AllowAnonymous().DisableAntiforgery().RequireRateLimiting(DeviceRatePolicy);
         device.AddEndpointFilter(async (context, next) =>
         {
             context.HttpContext.Response.Headers.CacheControl = "no-store";
@@ -56,10 +63,10 @@ public static class AppApi
             }
         });
         device.MapPost("/start", async (HttpContext http, AppSignInService devices)
-            => Ok(await devices.StartAsync(await BodyAsync<DeviceStartInput>(http), http.RequestAborted)));
+            => Ok(await devices.StartAsync(await BodyAsync<DeviceStartInput>(http), scope, http.RequestAborted)));
         device.MapPost("/poll", async (HttpContext http, AppSignInService devices) =>
         {
-            var result = await devices.PollAsync((await BodyAsync<DevicePollInput>(http)).DeviceCode, http.RequestAborted);
+            var result = await devices.PollAsync((await BodyAsync<DevicePollInput>(http)).DeviceCode, scope, http.RequestAborted);
             return result.State switch
             {
                 DevicePollState.Granted => Ok(result.Answer!),
@@ -69,7 +76,10 @@ public static class AppApi
             };
         });
         device.Map("/{**rest}", () => Error(404, "not_found", "There is no such call of the app API. See docs/APP-API.md."));
+    }
 
+    private static void MapLibrary(WebApplication app)
+    {
         var api = app.MapGroup("/api/app/v1").AllowAnonymous().DisableAntiforgery().RequireRateLimiting(InvoiceRequestApi.RatePolicy);
         api.AddEndpointFilter(async (context, next) =>
         {
@@ -206,7 +216,7 @@ public static class AppApi
             ?? (optional ? null : throw new ApiRequestException(400, "invalid_json", "The body is empty."));
     }
 
-    private static IResult Error(int status, string code, string message, IReadOnlyList<string>? problems = null, object? current = null)
+    internal static IResult Error(int status, string code, string message, IReadOnlyList<string>? problems = null, object? current = null)
     {
         var body = new Dictionary<string, object?> { ["error"] = code, ["message"] = message };
         if (problems is { Count: > 0 })

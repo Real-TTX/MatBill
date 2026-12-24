@@ -34,7 +34,7 @@
     {
         <div class="mat-alert mat-alert--info" role="status">
             @Ui.Icon("monitor")
-            <div class="mat-alert__body">@L["Api.Device", client.DeviceName ?? ""]</div>
+            <div class="mat-alert__body">@L[client.CanReadData ? "Api.Device.Data" : "Api.Device", client.DeviceName ?? ""]</div>
         </div>
     }
 

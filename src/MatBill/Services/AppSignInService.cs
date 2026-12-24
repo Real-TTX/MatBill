@@ -19,7 +19,7 @@ public sealed record DevicePollInput(string? DeviceCode);
 public sealed record DeviceTokenAnswer(string Token, string AccountName);
 
 /// <summary>A sign-in that waits for an administrator, as the confirm page shows it.</summary>
-public sealed record DeviceRequest(string UserCode, string App, string AppName, string DeviceName, DateTime ExpiresDate);
+public sealed record DeviceRequest(string UserCode, string App, string AppName, string DeviceName, DateTime ExpiresDate, DeviceScope Scope);
 
 /// <summary>What polling gives: still waiting, the key (once), denied, or nothing more (expired, unknown, fetched already).</summary>
 public enum DevicePollState
@@ -73,6 +73,7 @@ public sealed class AppSignInService(MbDbContext db, ApiClientService clients, P
     private static readonly Dictionary<string, string> AppNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ["thixbill"] = "ThixBill",
+        ["matbi"] = "MatBi",
     };
 
     /// <summary>How an app is named on the pages ("thixbill" is "ThixBill").</summary>
@@ -89,7 +90,7 @@ public sealed class AppSignInService(MbDbContext db, ApiClientService clients, P
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     /// <summary>Starts the sign-in of a device; expired sign-ins are cleared away on the way.</summary>
-    public async Task<DeviceStartAnswer> StartAsync(DeviceStartInput input, CancellationToken ct = default)
+    public async Task<DeviceStartAnswer> StartAsync(DeviceStartInput input, DeviceScope scope, CancellationToken ct = default)
     {
         var now = Now;
         await db.DeviceLink.Where(d => d.ExpiresDate < now).ExecuteDeleteAsync(ct);
@@ -111,6 +112,7 @@ public sealed class AppSignInService(MbDbContext db, ApiClientService clients, P
             DeviceName = Clean(input.DeviceName, 120) is { Length: > 0 } device ? device : "?",
             ExpiresDate = now.AddSeconds(ExpiresInSeconds),
             State = DeviceLinkState.Pending,
+            Scope = scope,
         });
         await db.SaveChangesAsync(ct);
 
@@ -122,7 +124,7 @@ public sealed class AppSignInService(MbDbContext db, ApiClientService clients, P
     /// The app asks whether an administrator decided. Allowed: a client is made and its key given this once (the link is used up in the same step, so two
     /// polls at the same moment cannot both get one). An earlier client of the same app on the same device is revoked: signing in again replaces it.
     /// </summary>
-    public async Task<DevicePollResult> PollAsync(string? deviceCode, CancellationToken ct = default)
+    public async Task<DevicePollResult> PollAsync(string? deviceCode, DeviceScope scope, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(deviceCode) || deviceCode.Length > 200)
         {
@@ -131,7 +133,7 @@ public sealed class AppSignInService(MbDbContext db, ApiClientService clients, P
 
         var now = Now;
         var hash = ApiClientService.Hash(deviceCode);
-        var link = await db.DeviceLink.AsNoTracking().FirstOrDefaultAsync(d => d.DeviceCodeHash == hash, ct);
+        var link = await db.DeviceLink.AsNoTracking().FirstOrDefaultAsync(d => d.DeviceCodeHash == hash && d.Scope == scope, ct);
         if (link is null || link.State == DeviceLinkState.Done || (link.ExpiresDate <= now && link.State != DeviceLinkState.Denied))
         {
             return new DevicePollResult(DevicePollState.Gone);
@@ -153,7 +155,8 @@ public sealed class AppSignInService(MbDbContext db, ApiClientService clients, P
             return new DevicePollResult(DevicePollState.Gone);
         }
 
-        var replaced = await db.ApiClient.Where(c => c.App == link.App && c.DeviceName == link.DeviceName && c.RevokedDate == null).ToListAsync(ct);
+        var data = link.Scope == DeviceScope.Data;
+        var replaced = await db.ApiClient.Where(c => c.App == link.App && c.DeviceName == link.DeviceName && c.CanReadData == data && c.RevokedDate == null).ToListAsync(ct);
         foreach (var old in replaced)
         {
             old.RevokedDate = now;
@@ -161,10 +164,12 @@ public sealed class AppSignInService(MbDbContext db, ApiClientService clients, P
 
         var name = $"{AppName(link.App)} · {link.DeviceName}";
         var (client, key) = await clients.CreateAsync(name.Length > 100 ? name[..100] : name, canCreate: false, canRead: false, canIssue: false,
-            numberPattern: null, canUseApp: true, ct: ct);
+            numberPattern: null, canUseApp: !data, ct: ct);
         client.App = link.App;
         client.DeviceName = link.DeviceName;
         client.CreateUserId = admin.Id;
+        client.AllowedByUserId = admin.Id;
+        client.CanReadData = data;
         await db.SaveChangesAsync(ct);
 
         logger.LogInformation("{App} on {Device} was connected, allowed by user {UserId}", link.App, link.DeviceName, admin.Id);
@@ -183,7 +188,7 @@ public sealed class AppSignInService(MbDbContext db, ApiClientService clients, P
         var now = Now;
         var link = await db.DeviceLink.AsNoTracking()
             .FirstOrDefaultAsync(d => d.UserCode == code && d.State == DeviceLinkState.Pending && d.ExpiresDate > now, ct);
-        return link is null ? null : new DeviceRequest(link.UserCode, link.App, AppName(link.App), link.DeviceName, link.ExpiresDate);
+        return link is null ? null : new DeviceRequest(link.UserCode, link.App, AppName(link.App), link.DeviceName, link.ExpiresDate, link.Scope);
     }
 
     /// <summary>An administrator allows (or denies) the device that shows this code.</summary>
@@ -200,7 +205,7 @@ public sealed class AppSignInService(MbDbContext db, ApiClientService clients, P
 
         // the same app on the same device replaces its earlier client, so it does not count
         if (allow && await db.ApiClient.CountAsync(c => c.App != null && c.RevokedDate == null
-                && !(c.App == link.App && c.DeviceName == link.DeviceName), ct) >= MaxDevices)
+                && !(c.App == link.App && c.DeviceName == link.DeviceName && c.CanReadData == (link.Scope == DeviceScope.Data)), ct) >= MaxDevices)
         {
             return DeviceDecision.TooMany;
         }

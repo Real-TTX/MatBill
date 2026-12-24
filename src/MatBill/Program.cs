@@ -102,6 +102,7 @@ builder.Services.AddScoped<BankSyncService>();
 builder.Services.AddScoped<ExportService>();
 builder.Services.AddInvoiceRequestApi();
 builder.Services.AddAppApi();
+builder.Services.AddDataApi();
 builder.Services.AddHttpClient<EnableBankingClient>(c => c.Timeout = TimeSpan.FromSeconds(60));
 // Receipts from MatPaper (Einstellungen › MatPaper): its API with a personal key, a run every few hours.
 builder.Services.AddHttpClient<MatBill.Services.Paper.PaperClient>(c => c.Timeout = TimeSpan.FromSeconds(120));
@@ -273,6 +274,7 @@ app.MapGet("/health", async (MbDbContext db) =>
 // The API for other programs (invoice requests), with a key instead of a sign-in: docs/API.md.
 app.MapInvoiceRequestApi();
 app.MapAppApi();
+app.MapDataApi();
 
 app.MapPost("/api/theme", async (HttpContext http, IAntiforgery antiforgery, MbDbContext db, SignInService signIn, ICurrentUser user) =>
 {

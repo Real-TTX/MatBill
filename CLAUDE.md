@@ -57,6 +57,10 @@ Test changes by **rebuilding the container and redeploying the stack**. Wait for
   `GET /Open/{kind}/{appId}` (kinds `invoice`, `quote`, `customer`, `expense`, `product`, `recurring`; `Services/AppRecordLinks.cs`, endpoint in Program.cs) is
   ThixBill's "In MatBill öffnen": behind the normal sign-in (fallback policy, like the edit pages) it redirects to the record's edit page, found with the
   same query filters; unknown/deleted = the normal 404 page. A new app record kind with an edit page gets a kind there. `OpenTests`.
+- **The tables for evaluations** (`Api/DataApi.cs`, `/api/provides/data.tables`, docs/DATA-API.md): MatBi reads customers, products, invoices, positions, payments and expenses, read only (contract
+  `data.tables`, MatBi docs/DATA-CONTRACT.md). Same sign-in in the browser with its own scope (`DeviceScope.Data` → `ApiClient.CanReadData`, no other right); the key ends with the administrator who allowed it
+  (`AllowedByUserId`). `DataTableService` = tables, proposals (measures, the dashboard "Umsatz") and pages. Never add bank details, tax numbers, addresses, notes or free texts. **Umsatz** is defined there once
+  (net of issued invoices by date) and equals the overview; change both together. `DataApiTests`.
 - **Forwarded headers** (`X-Forwarded-For/-Proto/-Host`, `UseForwardedHeaders` in Program.cs) are believed only from the proxies in `MATBILL__Server__TrustedProxies` (`MatBill.Core/Security/TrustedProxies`, `ServerConfig.TrustedProxies`; default loopback + RFC 1918 + link-local + IPv6 ULA, `any` = everybody, read at start). They used to be believed from ANY sender, so a caller could pick the address the rate limits (API, sign-in) count and the host links are built from. Same rule as Matmon. On Docker Desktop every published-port connection comes from the private gateway, so there the default still trusts it; on Linux the real client address arrives. `TrustedProxiesTests`.
 - `tests/MatBill.Tests` (Core unit tests, Integration against PostgreSQL; `ApiTests` covers keys, rights, idempotency, customers, ranges), `AppApiTests` the app API, `tests/e2e/flow.js` (Playwright).
 

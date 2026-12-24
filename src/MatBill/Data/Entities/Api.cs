@@ -34,6 +34,15 @@ public class ApiClient : AuditedEntity
     public bool CanUseApp { get; set; }
 
     /// <summary>
+    /// May read the tables for evaluations (<c>/api/provides/data.tables</c>, docs/DATA-API.md) and nothing else: MatBi. Only the sign-in in the browser gives it, and it
+    /// ends when <see cref="AllowedByUserId"/> is no longer an active administrator.
+    /// </summary>
+    public bool CanReadData { get; set; }
+
+    /// <summary>The administrator who allowed the sign-in that made this client; null for one made under Einstellungen › API or before this was kept.</summary>
+    public long? AllowedByUserId { get; set; }
+
+    /// <summary>
     /// The app whose sign-in in the browser made this client ("thixbill", <see cref="DeviceLink"/>); null for a client made under Einstellungen › API.
     /// Such a client has the app right only and is named after the app and the device.
     /// </summary>
@@ -81,8 +90,21 @@ public class DeviceLink : AuditedEntity
 
     public DeviceLinkState State { get; set; }
 
+    /// <summary>What it asks for.</summary>
+    public DeviceScope Scope { get; set; }
+
     /// <summary>The administrator who allowed or denied it (null while it waits).</summary>
     public long? DecidedByUserId { get; set; }
+}
+
+/// <summary>What a device may do once it is allowed (<see cref="DeviceLink.Scope"/>).</summary>
+public enum DeviceScope
+{
+    /// <summary>The app API: read and change everything (ThixBill).</summary>
+    App,
+
+    /// <summary>Read the tables for evaluations, change nothing (MatBi).</summary>
+    Data,
 }
 
 /// <summary>Where the sign-in of a device stands (<see cref="DeviceLink"/>).</summary>

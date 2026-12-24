@@ -95,6 +95,14 @@ public sealed class ApiClientService(MbDbContext db, ConfigStore config, TimePro
         return client;
     }
 
+    /// <summary>Whether the administrator who allowed a client that reads data still is one: its access is theirs and ends with it.</summary>
+    public Task<bool> IsStillAllowedAsync(ApiClient client, CancellationToken ct = default)
+        => db.User.AnyAsync(u => u.Id == client.AllowedByUserId && u.IsActive && u.Role == UserRole.Admin, ct);
+
+    /// <summary>The name of the administrator who allowed the client.</summary>
+    public async Task<string> AllowedByAsync(ApiClient client, CancellationToken ct = default)
+        => await db.User.Where(u => u.Id == client.AllowedByUserId).Select(u => u.DisplayName == null || u.DisplayName == "" ? u.Email : u.DisplayName).FirstOrDefaultAsync(ct) ?? "";
+
     /// <summary>The key of a request: "Authorization: Bearer mbk_…" or "X-Api-Key: mbk_…".</summary>
     public static string? Presented(HttpRequest request)
     {

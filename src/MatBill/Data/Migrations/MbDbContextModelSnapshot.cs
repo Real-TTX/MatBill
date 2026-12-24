@@ -82,6 +82,9 @@ namespace MatBill.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<long?>("AllowedByUserId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("App")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
@@ -93,6 +96,9 @@ namespace MatBill.Data.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanRead")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanReadData")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanUseApp")
@@ -809,6 +815,13 @@ namespace MatBill.Data.Migrations
 
                     b.Property<DateTime>("ExpiresDate")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("App");
 
                     b.Property<string>("State")
                         .IsRequired()

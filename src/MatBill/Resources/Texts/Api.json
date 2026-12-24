@@ -41,6 +41,7 @@
   "Api.Right.Read": { "en": "read", "de": "abrufen" },
   "Api.Right.Issue": { "en": "issue", "de": "ausstellen" },
   "Api.Right.App": { "en": "app", "de": "Programm" },
+  "Api.Right.Data": { "en": "evaluate", "de": "auswerten" },
   "Api.Usage": { "en": "Use", "de": "Nutzung" },
   "Api.CreatedAt": { "en": "Created", "de": "Angelegt" },
   "Api.LastUsed": { "en": "Last used", "de": "Zuletzt benutzt" },
@@ -66,6 +67,8 @@
   "Api.Link.New": { "en": "Connect a device", "de": "Gerät verbinden" },
   "Api.Link.Question": { "en": "Allow {0}?", "de": "{0} erlauben?" },
   "Api.Link.Explain": { "en": "{0} on the computer “{1}” may then read and change everything in MatBill, like a program of yours: customers, products, invoices, quotes, series and expenses.", "de": "{0} auf dem Computer „{1}“ darf dann in MatBill alles lesen und ändern wie ein Programm von dir: Kunden, Artikel, Rechnungen, Angebote, Serien und Ausgaben." },
+  "Api.Link.Explain.Data": { "en": "{0} (“{1}”) may then read customers, products, invoices, payments and expenses, and change nothing. It does not see bank details, tax numbers, addresses or notes.", "de": "{0} („{1}“) darf dann Kunden, Artikel, Rechnungen, Zahlungen und Ausgaben lesen und nichts ändern. Bankverbindungen, Steuernummern, Anschriften und Notizen sieht es nicht." },
+  "Api.Link.Place": { "en": "Place", "de": "Ort" },
   "Api.Link.App": { "en": "App", "de": "App" },
   "Api.Link.Device": { "en": "Computer", "de": "Computer" },
   "Api.Link.Code": { "en": "Code", "de": "Code" },
@@ -84,5 +87,6 @@
   "Api.Link.Log.Allowed": { "en": "Device connected", "de": "Gerät verbunden" },
   "Api.Link.Log.Denied": { "en": "Device denied", "de": "Gerät abgelehnt" },
   "Api.Device": { "en": "Connected through the sign-in in the browser from the computer “{0}”: it may use the app API only. A new sign-in of this computer replaces it.", "de": "Verbunden über die Anmeldung im Browser vom Computer „{0}“: Er darf nur die App-API benutzen. Eine neue Anmeldung dieses Computers ersetzt ihn." },
+  "Api.Device.Data": { "en": "Connected through the sign-in in the browser from “{0}”: it may only read data for evaluations. The access ends when you revoke it here or when the person who allowed it is no longer an administrator.", "de": "Verbunden über die Anmeldung im Browser von „{0}“: Darf nur Daten für Auswertungen lesen. Der Zugriff endet, wenn du ihn hier widerrufst oder wenn die Person, die ihn erlaubt hat, kein Administrator mehr ist." },
   "Api.DevicePill": { "en": "Device", "de": "Gerät" }
 }
