@@ -265,8 +265,17 @@ public class BankTransaction : AuditedEntity
 
     public string? EndToEndId { get; set; }
 
-    /// <summary>What keeps it from being imported twice (the bank's id, or a fingerprint of date, amount, party and purpose).</summary>
+    /// <summary>
+    /// What keeps it from being imported twice: a fingerprint of date, amount, party and purpose, with the reference of the bank before it (<c>StatementDedup</c>).
+    /// Versions up to December 2026 stored "ref:" and the reference alone.
+    /// </summary>
     public string ImportKey { get; set; } = "";
+
+    /// <summary>The same money may be there already, written differently by another export of the bank: it is never assigned by itself.</summary>
+    public bool MaybeTwice { get; set; }
+
+    /// <summary>The signed total of the batch this is a part of: another export may have the total only.</summary>
+    public decimal? BatchTotal { get; set; }
 
     public long? BankImportId { get; set; }
 

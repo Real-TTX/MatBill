@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using MatBill.Core.Banking;
 using MatBill.Data;
 using MatBill.Data.Entities;
 using MatBill.Services;
@@ -125,27 +126,5 @@ public sealed class EditModel(MbDbContext db, ActivityLogger log, NavCounts nav)
             Imports = await db.BankImport.AsNoTracking().Where(i => i.BankAccountId == Account.Id).OrderByDescending(i => i.ImportDate).Take(15).ToListAsync();
             Transactions = await db.BankTransaction.CountAsync(t => t.BankAccountId == Account.Id);
         }
-    }
-}
-
-/// <summary>The check digits of an IBAN (ISO 13616, mod 97).</summary>
-public static class IbanCheck
-{
-    public static bool IsValid(string iban)
-    {
-        if (iban.Length is < 15 or > 34 || !iban.All(char.IsLetterOrDigit))
-        {
-            return false;
-        }
-
-        var rearranged = iban[4..] + iban[..4];
-        var remainder = 0;
-        foreach (var c in rearranged)
-        {
-            var value = char.IsDigit(c) ? c - '0' : char.ToUpperInvariant(c) - 'A' + 10;
-            remainder = value > 9 ? (remainder * 100 + value) % 97 : (remainder * 10 + value) % 97;
-        }
-
-        return remainder == 1;
     }
 }

@@ -555,6 +555,9 @@ namespace MatBill.Data.Migrations
                     b.Property<long?>("BankImportId")
                         .HasColumnType("bigint");
 
+                    b.Property<decimal?>("BatchTotal")
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<DateOnly>("BookingDate")
                         .HasColumnType("date");
 
@@ -591,6 +594,9 @@ namespace MatBill.Data.Migrations
                         .HasColumnType("integer");
 
                     b.Property<bool>("MatchedAutomatically")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("MaybeTwice")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Note")

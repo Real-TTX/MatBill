@@ -54,6 +54,77 @@ public sealed class BankImportTests
         Assert.Equal(StatementDedup.Keys([line]), StatementDedup.Keys([line with { Reference = said }]));
     }
 
+    private static readonly StatementLine Anna = new(new DateOnly(2026, 10, 1), null, 50m, "EUR", "Anna", null, "Kurs", "4711");
+
+    private static StoredBooking Stored(StatementLine l, string key) => new(key, l.BookingDate, l.Amount, l.CounterpartyName, l.CounterpartyIban, l.Purpose, l.BatchTotal);
+
+    private static ComparedLine Compared(StatementLine line, params StoredBooking[] stored) => Assert.Single(StatementDedup.Compare([line], stored));
+
+    [Fact]
+    public void What_an_earlier_version_stored_is_known_by_its_content()
+    {
+        var before = Stored(Anna, "ref:4711");
+        Assert.True(Compared(Anna, before).IsKnown);
+        Assert.False(Compared(Anna with { CounterpartyName = "Bernd" }, before).IsKnown);
+
+        // one stored booking stands for one line only
+        Assert.Equal([true, false], StatementDedup.Compare([Anna, Anna], [before]).Select(c => c.IsKnown));
+        var now = StatementDedup.Keys([Anna, Anna]);
+        Assert.Equal([true, true], StatementDedup.Compare([Anna, Anna], [Stored(Anna, now[0]), Stored(Anna, now[1])]).Select(c => c.IsKnown));
+        Assert.Equal([true, true], StatementDedup.Compare([Anna, Anna], [before, Stored(Anna, now[0])]).Select(c => c.IsKnown));
+    }
+
+    [Fact]
+    public void A_new_booking_never_gets_a_key_that_is_taken()
+    {
+        var stored = Stored(Anna, StatementDedup.Keys([Anna, Anna])[1]); // the first of two was deleted
+        var compared = StatementDedup.Compare([Anna, Anna], [stored]);
+        Assert.Single(compared, c => c.IsKnown);
+        Assert.DoesNotContain(compared, c => !c.IsKnown && c.Key == stored.ImportKey);
+    }
+
+    [Fact]
+    public void The_id_of_the_bank_is_enough_on_the_same_day_and_a_column_of_a_file_is_not()
+    {
+        var stored = Stored(Anna, "ref:4711");
+        var renamed = Anna with { CounterpartyName = "Anna Berg", Purpose = "Kurs Oktober" };
+        Assert.True(Compared(renamed with { ReferenceIsOwn = true }, stored).IsKnown);
+        var column = Compared(renamed, stored);
+        Assert.False(column.IsKnown);
+        Assert.True(column.MaybeTwice);
+        Assert.False(Compared(renamed with { ReferenceIsOwn = true, Amount = 51m }, stored).IsKnown);
+    }
+
+    [Fact]
+    public void The_same_money_in_other_words_is_new_with_a_hint()
+    {
+        var line = Anna with { Reference = null };
+        var stored = Stored(line with { Purpose = "Kurs Oktober" }, "fp:0:1");
+        Assert.True(Compared(line, stored).MaybeTwice);
+        Assert.False(Compared(line with { Amount = 49m }, stored).MaybeTwice);
+        Assert.False(Compared(line with { BookingDate = line.BookingDate.AddDays(1) }, stored).MaybeTwice);
+
+        // a booking that is known already explains nothing else
+        Assert.False(StatementDedup.Compare([line, line with { CounterpartyName = "Bernd" }], [Stored(line, StatementDedup.Keys([line])[0])])[1].MaybeTwice);
+    }
+
+    [Fact]
+    public void A_batch_and_its_parts_are_the_same_money()
+    {
+        var whole = new StatementLine(Anna.BookingDate, null, -220m, "EUR", null, null, "Sammler");
+        var part = whole with { Amount = -100m, CounterpartyName = "A", BatchTotal = -220m };
+        Assert.True(Compared(part, Stored(whole, "fp:0:1")).MaybeTwice);
+        Assert.True(Compared(whole, Stored(part, "fp:0:1")).MaybeTwice);
+    }
+
+    [Fact]
+    public void A_booking_that_went_into_another_account_is_named()
+    {
+        var compared = Assert.Single(StatementDedup.Compare([Anna], [], [Stored(Anna, "ref:4711")]));
+        Assert.False(compared.IsKnown);
+        Assert.True(compared.MaybeTwice);
+    }
+
     // ------------------------------------------------------------------------------------------------ 2. and 3. the other side
 
     private const string Commerzbank = $"""

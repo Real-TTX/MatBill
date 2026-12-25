@@ -51,10 +51,11 @@ public sealed class IndexModel(MbDbContext db, MatchingService matching, BankSyn
             },
             Filters =
             [
-                new FilterSpec<BankTransaction>("status", L["Banking.Match"], [new("open", L["Banking.State.Open"]), new("matched", L["Banking.State.Matched"]), new("auto", L["Banking.State.Auto"]), new("differs", L["Banking.State.Differs"]), new("ignored", L["Banking.State.Ignored"])], (q, v) => v switch
+                new FilterSpec<BankTransaction>("status", L["Banking.Match"], [new("open", L["Banking.State.Open"]), new("matched", L["Banking.State.Matched"]), new("auto", L["Banking.State.Auto"]), new("differs", L["Banking.State.Differs"]), new("twice", L["Banking.State.Twice"]), new("ignored", L["Banking.State.Ignored"])], (q, v) => v switch
                 {
                     "open" => q.Where(t => t.State == MatchState.Open),
                     "matched" => q.Where(t => t.State == MatchState.Matched),
+                    "twice" => q.Where(t => t.State == MatchState.Open && t.MaybeTwice),
                     "auto" => q.Where(t => t.State == MatchState.Matched && t.MatchedAutomatically),
                     "differs" => q.Where(t => (t.InvoiceId != null && invoices.Contains(t.InvoiceId.Value)) || (t.ExpenseId != null && expenses.Contains(t.ExpenseId.Value))),
                     _ => q.Where(t => t.State == MatchState.Ignored),
@@ -82,6 +83,7 @@ public sealed class IndexModel(MbDbContext db, MatchingService matching, BankSyn
         var matched = L["Banking.Pill.Matched"].Value;
         var ignored = L["Banking.Pill.Ignored"].Value;
         var open = L["Banking.Pill.Open"].Value;
+        var twice = L["Banking.Pill.Twice"].Value;
         var invoice = L["Banking.Invoice"].Value;
         Table = TableModel.Of("transaction-table", L["Banking.Transactions"], result.Items,
         [
@@ -94,6 +96,7 @@ public sealed class IndexModel(MbDbContext db, MatchingService matching, BankSyn
                 MatchState.Matched when t.Invoice is not null => Ui.Concat(Ui.Pill(t.MatchedAutomatically ? auto : matched, "ok"), Ui.Text(" "), Ui.Link(t.Invoice.Number ?? invoice, $"/Invoices/Edit?id={t.InvoiceId}"), Labels.DifferenceLine(settlements.GetValueOrDefault(t.Id))),
                 MatchState.Matched when t.Expense is not null => Ui.Concat(Ui.Pill(t.MatchedAutomatically ? auto : matched, "ok"), Ui.Text(" "), Ui.Link(t.Expense.Number, $"/Expenses/Edit?id={t.ExpenseId}"), Labels.DifferenceLine(settlements.GetValueOrDefault(t.Id))),
                 MatchState.Ignored => Ui.Pill(ignored, "plain"),
+                _ when t.MaybeTwice => Ui.Pill(twice, "warn"),
                 _ => Ui.Pill(open, "warn"),
             }),
         ],

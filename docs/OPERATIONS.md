@@ -83,7 +83,14 @@ Versions: releases `<major>.<minor>.<build>-<date>` (from `main`), `nightly-<bui
 ## Banking
 
 - **File import** (*Banking › Import*): CSV of any bank (columns, delimiter, encoding UTF-8/Windows-1252 and header row are detected; the mapping is kept per account),
-  CAMT.052/053/054 and MT940. Bookings already imported are skipped (bank reference, else a fingerprint of date, amount, name and purpose).
+  CAMT.052/053/054 and MT940. Bookings already imported are skipped (date, amount, name, purpose and, if there is one, the bank reference).
+  The preview says how many bookings are new before anything is imported, and names every booking it cannot read with its line. A file of another account is refused; of a
+  file with several accounts only the bookings of the chosen account are taken (it needs its IBAN).
+- **Maybe twice**: a new booking over an amount that is there already on that day (another export of the bank, or fetched online) is imported with this mark. It is never assigned by
+  itself. *Banking*, filter *Vielleicht doppelt*, lists them: ignore what is there twice, assign the rest by hand.
+- **Missing bookings**: versions up to December 2026 took the bank reference alone as the key. When a bank writes the same one (or `NOTPROVIDED`) at several bookings, only the first was
+  imported and the others were counted as already there. To find out: export the same period again and open it in *Banking › Import*. The preview shows what is new without
+  importing it; what is missing is listed first. Importing the file adds only that.
 - **Online** via [Enable Banking](https://enablebanking.com) (PSD2 aggregator for most banks in Europe). Register an application in the Enable Banking control panel,
   set its redirect URL to `<PublicUrl>/Banking/Callback`, then enter the application id and paste the private key (PEM) under *Einstellungen › Banking*.
   `MATBILL__Server__PublicUrl` must be set to the address people use. *Banking › Bank verbinden*: choose the bank, consent at the bank; the consent is requested for

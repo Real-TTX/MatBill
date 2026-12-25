@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -40,13 +41,17 @@ public static class MatchReason
     public const string PartnerName = "Banking.Reason.PartnerName";
 
     public const string PaidBeforeDocument = "Banking.Reason.PaidBeforeDocument";
+
+    /// <summary>The purpose seems to name another document: a person has to decide.</summary>
+    public const string OtherNumber = "Banking.Reason.OtherNumber";
 }
 
 /// <summary>
 /// Finds what a booking pays. Each open item gets points: its number in the purpose (60), the exact amount still to pay (40), that amount after a discount of
 /// up to 3 % (15), the name or the IBAN of the counterparty (25), the only open item with this amount (20); a payment long before the item was written loses 30.
 /// A booking is assigned by itself when the best item has 80 points or more and 20 more than the second, and only when its amount settles that item: with any
-/// other amount the item is a suggestion, however clear the number and the name are.
+/// other amount the item is a suggestion, however clear the number and the name are. In doubt it stays a suggestion too: when the purpose seems to name another
+/// document (<see cref="DocumentNumbers"/>), and when the money came before the document was written and does not name it.
 /// </summary>
 public static partial class PaymentMatcher
 {
@@ -56,6 +61,12 @@ public static partial class PaymentMatcher
 
     /// <summary>The largest cash discount ("Skonto") a payment may take off and still settle the item.</summary>
     public const decimal MaxCashDiscount = 0.03m;
+
+    /// <summary>For how many of the best items the purpose is searched for other numbers: the rest is far from being assigned.</summary>
+    private const int CheckedForOtherNumbers = 5;
+
+    /// <summary>The numbers of the open items taken apart, once for all bookings of a statement.</summary>
+    private static readonly ConditionalWeakTable<OpenItem, DocumentNumbers> Numbers = [];
 
     private static readonly HashSet<string> Noise = new(StringComparer.Ordinal)
     {
@@ -115,6 +126,10 @@ public static partial class PaymentMatcher
                 score -= 30;
                 reasons.Add(MatchReason.PaidBeforeDocument);
             }
+            else if (payment.Date < item.Date && !reasons.Contains(MatchReason.Number))
+            {
+                reasons.Add(MatchReason.PaidBeforeDocument);
+            }
 
             if (score >= 25)
             {
@@ -122,7 +137,12 @@ public static partial class PaymentMatcher
             }
         }
 
-        return [.. result.OrderByDescending(c => c.Score).ThenBy(c => Math.Abs(c.Item.Date.DayNumber - payment.Date.DayNumber))];
+        var said = Fold(payment.Purpose);
+        return
+        [
+            .. result.OrderByDescending(c => c.Score).ThenBy(c => Math.Abs(c.Item.Date.DayNumber - payment.Date.DayNumber))
+                .Select((c, i) => i < CheckedForOtherNumbers && Numbers.GetValue(c.Item, o => new DocumentNumbers(Fold(o.Number))).NamesAnother(said) ? c with { Reasons = [.. c.Reasons, MatchReason.OtherNumber] } : c),
+        ];
     }
 
     /// <summary>
@@ -138,10 +158,15 @@ public static partial class PaymentMatcher
     /// <summary>Whether a payment settles an item and nothing is left over: only then it is assigned without asking.</summary>
     public static bool Fits(decimal total, decimal paid, decimal amount) => paid + amount <= total && Settles(total, paid, amount);
 
-    /// <summary>The item to assign without asking, or null when none is clear enough or the amount does not fit.</summary>
+    /// <summary>Whether a candidate is sure on its own: enough points, the amount fits and nothing speaks against it.</summary>
+    public static bool IsClear(MatchCandidate c)
+        => c.Score >= AutoThreshold && c.AmountFits && !c.Reasons.Contains(MatchReason.OtherNumber)
+            && (!c.Reasons.Contains(MatchReason.PaidBeforeDocument) || c.Reasons.Contains(MatchReason.Number));
+
+    /// <summary>The item to assign without asking, or null when none is clear enough, the amount does not fit or something speaks against it.</summary>
     public static MatchCandidate? Auto(IReadOnlyList<MatchCandidate> candidates)
     {
-        if (candidates.Count == 0 || candidates[0].Score < AutoThreshold || !candidates[0].AmountFits)
+        if (candidates.Count == 0 || !IsClear(candidates[0]))
         {
             return null;
         }
@@ -167,7 +192,7 @@ public static partial class PaymentMatcher
         return all ? common == a.Count : common * 2 >= Math.Min(a.Count, b.Count) && common > 0;
     }
 
-    private static string Fold(string? text)
+    internal static string Fold(string? text)
     {
         // German spelling first: "Müller" and "Mueller" are the same name.
         var s = (text ?? "").ToLowerInvariant().Replace("ß", "ss", StringComparison.Ordinal).Replace("ä", "ae", StringComparison.Ordinal)

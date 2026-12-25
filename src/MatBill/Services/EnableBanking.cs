@@ -156,10 +156,11 @@ public sealed class EnableBankingClient(HttpClient http, ConfigStore config, Sec
                 var name = t.TryGetProperty(party, out var p) && p.ValueKind == JsonValueKind.Object ? Str(p, "name") : null;
                 var iban = t.TryGetProperty(party + "_account", out var pa) && pa.ValueKind == JsonValueKind.Object ? Str(pa, "iban") : null;
                 var purpose = t.TryGetProperty("remittance_information", out var r) && r.ValueKind == JsonValueKind.Array ? string.Join(" ", r.EnumerateArray().Select(x => x.GetString())) : null;
-                var booking = DateOnly.TryParse(Str(t, "booking_date"), CultureInfo.InvariantCulture, out var bd) ? bd : DateOnly.TryParse(Str(t, "value_date"), CultureInfo.InvariantCulture, out var vd) ? vd : DateOnly.FromDateTime(DateTime.UtcNow);
+                DateOnly? dated = DateOnly.TryParse(Str(t, "booking_date"), CultureInfo.InvariantCulture, out var bd) ? bd : DateOnly.TryParse(Str(t, "value_date"), CultureInfo.InvariantCulture, out var vd) ? vd : null;
+                var booking = dated ?? DateOnly.FromDateTime(DateTime.UtcNow);
                 DateOnly? value = DateOnly.TryParse(Str(t, "value_date"), CultureInfo.InvariantCulture, out var vv) ? vv : null;
                 lines.Add(new StatementLine(booking, value, credit ? Math.Abs(amount) : -Math.Abs(amount), t.GetProperty("transaction_amount").GetProperty("currency").GetString() ?? "EUR",
-                    name, iban, purpose is null ? null : SepaPurpose.Squeeze(purpose), Str(t, "entry_reference"), SepaPurpose.EndToEnd(purpose)));
+                    name, iban, purpose is null ? null : SepaPurpose.Squeeze(purpose), Str(t, "entry_reference"), SepaPurpose.EndToEnd(purpose)) { ReferenceIsOwn = true, DayIsGuessed = dated is null });
             }
 
             continuation = Str(root, "continuation_key");

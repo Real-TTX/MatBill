@@ -31,6 +31,8 @@ public sealed class ImportModel(MbDbContext db, BankingService banking, ConfigSt
 
         public int? Name { get; set; }
 
+        public int? Payee { get; set; }
+
         public int? Iban { get; set; }
 
         public List<int> Purpose { get; set; } = [];
@@ -39,18 +41,20 @@ public sealed class ImportModel(MbDbContext db, BankingService banking, ConfigSt
 
         public int? Reference { get; set; }
 
+        public int? Status { get; set; }
+
         public bool InvertSign { get; set; }
 
         public CsvMapping ToMapping() => new()
         {
-            BookingDate = BookingDate, ValueDate = ValueDate, Amount = Amount, Debit = Debit, Credit = Credit, DebitCreditMark = DebitCreditMark, Name = Name, Iban = Iban,
-            Purpose = Purpose, Currency = Currency, Reference = Reference, InvertSign = InvertSign,
+            BookingDate = BookingDate, ValueDate = ValueDate, Amount = Amount, Debit = Debit, Credit = Credit, DebitCreditMark = DebitCreditMark, Name = Name, Payee = Payee, Iban = Iban,
+            Purpose = Purpose, Currency = Currency, Reference = Reference, Status = Status, InvertSign = InvertSign,
         };
 
         public static MappingInput From(CsvMapping m) => new()
         {
-            BookingDate = m.BookingDate, ValueDate = m.ValueDate, Amount = m.Amount, Debit = m.Debit, Credit = m.Credit, DebitCreditMark = m.DebitCreditMark, Name = m.Name, Iban = m.Iban,
-            Purpose = m.Purpose, Currency = m.Currency, Reference = m.Reference, InvertSign = m.InvertSign,
+            BookingDate = m.BookingDate, ValueDate = m.ValueDate, Amount = m.Amount, Debit = m.Debit, Credit = m.Credit, DebitCreditMark = m.DebitCreditMark, Name = m.Name, Payee = m.Payee, Iban = m.Iban,
+            Purpose = m.Purpose, Currency = m.Currency, Reference = m.Reference, Status = m.Status, InvertSign = m.InvertSign,
         };
     }
 
@@ -72,6 +76,12 @@ public sealed class ImportModel(MbDbContext db, BankingService banking, ConfigSt
     public List<BankAccount> Accounts { get; private set; } = [];
 
     public ImportPreview? Preview { get; private set; }
+
+    /// <summary>The bookings of the file next to what is stored: this shows what an import would add without importing.</summary>
+    public IReadOnlyList<ComparedLine> Compared { get; private set; } = [];
+
+    /// <summary>Why the file must not go into the chosen account (<see cref="ProblemText"/>).</summary>
+    public string? Refusal { get; private set; }
 
     public void OnGet() => Prepare();
 
@@ -117,13 +127,20 @@ public sealed class ImportModel(MbDbContext db, BankingService banking, ConfigSt
         }
 
         // A second round keeps the columns the person chose; the first one takes the saved or guessed ones.
-        Preview = banking.Read(bytes, account, Request.Form.ContainsKey("Mapping.BookingDate") ? Mapping.ToMapping() : null);
-        if (Preview.Mapping is not null)
+        await ShowAsync(account!, banking.Read(bytes, account, Request.Form.ContainsKey("Mapping.BookingDate") ? Mapping.ToMapping() : null));
+        if (Preview!.Mapping is not null)
         {
             Mapping = MappingInput.From(Preview.Mapping);
         }
 
         return Page();
+    }
+
+    private async Task ShowAsync(BankAccount account, ImportPreview preview)
+    {
+        Preview = preview;
+        Refusal = await banking.RefusalAsync(account, preview.Info, HttpContext.RequestAborted);
+        Compared = Refusal is null ? await banking.CompareAsync(account, preview.Lines, HttpContext.RequestAborted) : [];
     }
 
     public async Task<IActionResult> OnPostImportAsync()
@@ -138,9 +155,14 @@ public sealed class ImportModel(MbDbContext db, BankingService banking, ConfigSt
 
         var bytes = await System.IO.File.ReadAllBytesAsync(PathOf(Token));
         var preview = banking.Read(bytes, account, Request.Form.ContainsKey("Mapping.BookingDate") ? Mapping.ToMapping() : null);
+        await ShowAsync(account, preview);
+        if (Refusal is not null)
+        {
+            return Page();
+        }
+
         if (preview.Lines.Count == 0)
         {
-            Preview = preview;
             ModelState.AddModelError(string.Empty, L["Banking.Import.NoLinesError"]);
             return Page();
         }
@@ -148,8 +170,10 @@ public sealed class ImportModel(MbDbContext db, BankingService banking, ConfigSt
         var import = await banking.ImportAsync(account, preview.Lines, preview.Format.ToString().ToUpperInvariant(), FileName, preview.Info, preview.Table, preview.Mapping);
         System.IO.File.Delete(PathOf(Token));
         nav.Invalidate();
-        Flash(import.Duplicates > 0 ? L["Banking.Import.DoneWithDuplicates", import.Added, import.Duplicates, import.Matched] : L["Banking.Import.Done", import.Added, import.Matched]);
-        return RedirectToPage("/Banking/Index", new { account = account.Id });
+        string done = import.Duplicates > 0 ? L["Banking.Import.DoneWithDuplicates", import.Added, import.Duplicates, import.Matched] : L["Banking.Import.Done", import.Added, import.Matched];
+        var twice = await db.BankTransaction.CountAsync(t => t.BankImportId == import.Id && t.MaybeTwice);
+        Flash(twice == 0 ? done : $"{done} {L["Banking.Import.DoneTwice", twice].Value}");
+        return RedirectToPage("/Banking/Index", twice == 0 ? new { account = account.Id, status = (string?)null } : new { account = account.Id, status = (string?)"twice" });
     }
 
     private async Task<BankAccount?> AccountAsync() => AccountId is { } id ? await db.BankAccount.FirstOrDefaultAsync(a => a.Id == id) : null;

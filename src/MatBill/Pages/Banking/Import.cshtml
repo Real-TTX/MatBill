@@ -12,10 +12,14 @@
         ("Credit", L["Banking.Import.Field.Credit"], Model.Mapping.Credit),
         ("DebitCreditMark", L["Banking.Import.Field.DebitCreditMark"], Model.Mapping.DebitCreditMark),
         ("Name", L["Banking.Import.Field.Name"], Model.Mapping.Name),
+        ("Payee", L["Banking.Import.Field.Payee"], Model.Mapping.Payee),
         ("Iban", L["Banking.Import.Field.Iban"], Model.Mapping.Iban),
         ("Currency", L["Banking.Import.Field.Currency"], Model.Mapping.Currency),
         ("Reference", L["Banking.Import.Field.Reference"], Model.Mapping.Reference),
+        ("Status", L["Banking.Import.Field.Status"], Model.Mapping.Status),
     };
+    var added = Model.Compared.Count(c => !c.IsKnown);
+    var twice = Model.Compared.Count(c => c.MaybeTwice);
 }
 
 <form class="mat-form" method="post" enctype="multipart/form-data" novalidate>
@@ -76,28 +80,35 @@
         }
 
         <mb-card title="@(p.Table is null ? L["Banking.Import.Step.Preview2"] : L["Banking.Import.Step.Preview3"])" icon="eye" sub="@L["Banking.Import.PreviewSub", Model.FormatName, p.Lines.Count]">
+            @if (Model.Refusal is not null)
+            {
+                <div class="mat-alert mat-alert--danger">@Ui.Icon("alert")<div class="mat-alert__body"><strong>@L["Banking.Import.Refused"]</strong><p>@Model.ProblemText(Model.Refusal)</p></div></div>
+            }
             @if (p.Problems.Count > 0)
             {
-                <div class="mat-alert mat-alert--warning">@Ui.Icon("alert")<div class="mat-alert__body"><strong>@L["Banking.Import.Skipped", p.Problems.Count]</strong><ul class="mat-alert__list">@foreach (var pr in p.Problems.Take(5)) { <li>@Model.ProblemText(pr)</li> }</ul></div></div>
+                <div class="mat-alert mat-alert--warning">@Ui.Icon("alert")<div class="mat-alert__body"><strong>@L["Banking.Import.Skipped", p.Problems.Count]</strong><ul class="mat-alert__list">@foreach (var pr in p.Problems.Take(20)) { <li>@Model.ProblemText(pr)</li> }@if (p.Problems.Count > 20) { <li>@L["Banking.Import.MoreProblems", p.Problems.Count - 20]</li> }</ul></div></div>
             }
-            @if (p.Lines.Count > 0)
+            @if (Model.Compared.Count > 0)
             {
+                <p><strong>@L["Banking.Import.Compared", added, Model.Compared.Count - added]</strong>@(twice == 0 ? "" : " · " + L["Banking.Import.Compared.Twice", twice].Value)</p>
                 <p class="mat-muted">@L["Banking.Import.Summary", Fmt.Date(p.Lines.Min(l => l.BookingDate)), Fmt.Date(p.Lines.Max(l => l.BookingDate)), Fmt.Money(p.Lines.Where(l => l.Amount > 0).Sum(l => l.Amount)), Fmt.Money(p.Lines.Where(l => l.Amount < 0).Sum(l => l.Amount))]@(p.Info.Iban is null ? "" : " · " + L["Banking.Import.SummaryAccount", p.Info.Iban])</p>
                 <div class="mat-table-wrap">
                     <table class="mat-table">
                         <caption class="mat-sr-only">@L["Banking.Import.Caption"]</caption>
                         <thead><tr><th scope="col">@L["Common.Date"]</th><th scope="col">@L["Common.Name"]</th><th scope="col" class="mat-hide-sm">@L["Banking.Purpose"]</th><th scope="col" class="mat-num">@L["Common.Amount"]</th></tr></thead>
                         <tbody>
-                            @foreach (var l in p.Lines.Take(15))
+                            @* what is new comes first: with a file that was read before these are the bookings that were missing *@
+                            @foreach (var c in Model.Compared.OrderBy(c => c.IsKnown).Take(15))
                             {
-                                <tr><td data-label="@L["Common.Date"]">@Fmt.Date(l.BookingDate)</td><td data-label="@L["Common.Name"]">@l.CounterpartyName</td><td data-label="@L["Banking.Purpose"]" class="mat-hide-sm">@l.Purpose</td><td data-label="@L["Common.Amount"]" class="mat-num">@Ui.Money(l.Amount)</td></tr>
+                                var l = c.Line;
+                                <tr><td data-label="@L["Common.Date"]">@Fmt.Date(l.BookingDate)</td><td data-label="@L["Common.Name"]">@l.CounterpartyName @if (c.IsKnown) { @Ui.Pill(L["Banking.Pill.Known"], "plain") } else if (c.MaybeTwice) { @Ui.Pill(L["Banking.Pill.Twice"], "warn") }</td><td data-label="@L["Banking.Purpose"]" class="mat-hide-sm">@l.Purpose</td><td data-label="@L["Common.Amount"]" class="mat-num">@Ui.Money(l.Amount)</td></tr>
                             }
                         </tbody>
                     </table>
                 </div>
                 @if (p.Lines.Count > 15) { <p class="mat-hint">@L["Banking.Import.More", p.Lines.Count - 15]</p> }
             }
-            else
+            else if (Model.Refusal is null)
             {
                 <p class="mat-muted">@L["Banking.Import.NoLines"]</p>
             }
@@ -111,7 +122,7 @@
         }
         else
         {
-            <button type="submit" class="mat-btn mat-btn--primary" asp-page-handler="Import" disabled="@(p.Lines.Count == 0)">@Ui.Icon("check")<span>@L["Banking.Import.Run", p.Lines.Count]</span></button>
+            <button type="submit" class="mat-btn mat-btn--primary" asp-page-handler="Import" disabled="@(Model.Compared.Count == 0)">@Ui.Icon("check")<span>@L["Banking.Import.Run", added]</span></button>
             <a class="mat-btn mat-btn--secondary" href="/Banking/Import?account=@Model.AccountId">@Ui.Icon("upload")<span>@L["Banking.Import.OtherFile"]</span></a>
         }
         <a class="mat-btn mat-btn--ghost" href="/Banking">@Ui.Icon("back")<span>@L["Common.Back"]</span></a>

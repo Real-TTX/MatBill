@@ -4,6 +4,7 @@ using MatBill.Core.Banking;
 using MatBill.Data;
 using MatBill.Data.Entities;
 using MatBill.Localization;
+using MatBill.Services.Paper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -12,8 +13,14 @@ namespace MatBill.Services;
 /// <summary>A statement file as it was read, before it is imported: the format, the bookings and, for a CSV, the table and the columns it was read with.</summary>
 public sealed record ImportPreview(StatementFormat Format, CsvTable? Table, CsvMapping? Mapping, List<StatementLine> Lines, StatementInfo Info, List<string> Problems);
 
-/// <summary>The mapping of a CSV kept per account, with the headers it belongs to (a different file of the bank gets a new guess).</summary>
-public sealed record SavedMapping(string[] Headers, CsvMapping Mapping);
+/// <summary>
+/// The mapping of a CSV kept per account, with the headers it belongs to (a different file of the bank gets a new guess). Version 0 was kept while the own account could be
+/// taken for the counterparty's: it is put right when it is read (<see cref="CsvStatement.Corrected"/>).
+/// </summary>
+public sealed record SavedMapping(string[] Headers, CsvMapping Mapping, int Version = 0)
+{
+    public const int CurrentVersion = 1;
+}
 
 /// <summary>
 /// Bank accounts and their bookings: statement files (CSV of any bank, CAMT, MT940) are read, compared with what is there (nothing comes twice) and imported;
@@ -23,17 +30,24 @@ public sealed class BankingService(MbDbContext db, MatchingService matching, Con
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <summary>Reads a file for <paramref name="account"/>: of a file with several accounts only its bookings, and never the account itself as the other side.</summary>
     public ImportPreview Read(byte[] bytes, BankAccount? account, CsvMapping? mapping = null)
+    {
+        var preview = ReadFile(bytes, account, mapping);
+        return preview with { Lines = StatementAccounts.WithoutOwn(preview.Lines, account?.Iban, preview.Info.Iban) };
+    }
+
+    private static ImportPreview ReadFile(byte[] bytes, BankAccount? account, CsvMapping? mapping)
     {
         var text = CsvStatement.Decode(bytes);
         var problems = new List<string>();
         switch (StatementFormats.Detect(text))
         {
             case StatementFormat.Camt:
-                var (camt, camtInfo) = CamtStatement.Read(text);
+                var (camt, camtInfo) = CamtStatement.Read(text, account?.Iban, problems);
                 return new ImportPreview(StatementFormat.Camt, null, null, camt, camtInfo, problems);
             case StatementFormat.Mt940:
-                var (mt, mtInfo) = Mt940Statement.Read(text);
+                var (mt, mtInfo) = Mt940Statement.Read(text, account?.Iban, problems);
                 return new ImportPreview(StatementFormat.Mt940, null, null, mt, mtInfo, problems);
             default:
                 var table = CsvStatement.Read(text);
@@ -44,8 +58,9 @@ public sealed class BankingService(MbDbContext db, MatchingService matching, Con
                 }
 
                 mapping ??= Saved(account, table) ?? CsvStatement.Guess(table);
-                var lines = CsvStatement.Lines(table, mapping, problems, account?.Currency ?? "EUR");
-                return new ImportPreview(StatementFormat.Csv, table, mapping, lines, new StatementInfo(null, null, null), problems);
+                var (rows, info) = StatementAccounts.OfTable(table, account?.Iban, problems);
+                var lines = CsvStatement.Lines(rows, mapping, problems, account?.Currency ?? "EUR");
+                return new ImportPreview(StatementFormat.Csv, table, mapping, lines, info, problems);
         }
     }
 
@@ -59,7 +74,8 @@ public sealed class BankingService(MbDbContext db, MatchingService matching, Con
         try
         {
             var saved = JsonSerializer.Deserialize<SavedMapping>(account.CsvMapping, Json);
-            return saved is not null && saved.Headers.SequenceEqual(table.Headers) ? saved.Mapping : null;
+            return saved is null || !saved.Headers.SequenceEqual(table.Headers) ? null
+                : saved.Version < SavedMapping.CurrentVersion ? CsvStatement.Corrected(table, saved.Mapping) : saved.Mapping;
         }
         catch (JsonException)
         {
@@ -67,25 +83,73 @@ public sealed class BankingService(MbDbContext db, MatchingService matching, Con
         }
     }
 
-    /// <summary>Imports the bookings into <paramref name="account"/>: new ones are added, known ones are counted as duplicates; then the matcher runs.</summary>
+    /// <summary>Why the file must not go into <paramref name="account"/> (as <see cref="StatementProblem"/>): it belongs to another account, or to several; null when nothing speaks against it.</summary>
+    public async Task<string?> RefusalAsync(BankAccount account, StatementInfo? info, CancellationToken ct = default)
+    {
+        if (info is null || info.Accounts.Count == 0)
+        {
+            return null;
+        }
+
+        if (info.HasSeveral)
+        {
+            return StatementProblem.SeveralAccounts;
+        }
+
+        // an account without an IBAN cannot say no itself: another one may say that the file is its own
+        var other = info.IsOther;
+        if (!other && !info.Names(account.Iban))
+        {
+            var ibans = await db.BankAccount.AsNoTracking().Where(a => a.Id != account.Id && a.Iban != null).Select(a => a.Iban).ToListAsync(ct);
+            other = ibans.Exists(info.Names);
+        }
+
+        return other ? StatementProblem.Of(StatementProblem.OtherAccount, info.Iban ?? info.Accounts[0]) : null;
+    }
+
+    /// <summary>What of the bookings is there already, by their content and not only by their keys (<see cref="StatementDedup.Compare"/>). Nothing is changed.</summary>
+    public async Task<IReadOnlyList<ComparedLine>> CompareAsync(BankAccount account, IReadOnlyList<StatementLine> lines, CancellationToken ct = default)
+    {
+        if (lines.Count == 0)
+        {
+            return [];
+        }
+
+        var from = lines.Min(l => l.BookingDate).AddDays(-StatementDedup.DaysAround);
+        var to = lines.Max(l => l.BookingDate).AddDays(StatementDedup.DaysAround);
+        // the bookings of a removed account still pay invoices
+        var stored = await db.BankTransaction.IgnoreQueryFilters().AsNoTracking().Where(t => t.BookingDate >= from && t.BookingDate <= to).OrderBy(t => t.Id)
+            .Select(t => new { t.BankAccountId, Booking = new StoredBooking(t.ImportKey, t.BookingDate, t.Amount, t.CounterpartyName, t.CounterpartyIban, t.Purpose, t.BatchTotal) }).ToListAsync(ct);
+        return StatementDedup.Compare(lines, [.. stored.Where(t => t.BankAccountId == account.Id).Select(t => t.Booking)], [.. stored.Where(t => t.BankAccountId != account.Id).Select(t => t.Booking)]);
+    }
+
+    /// <summary>
+    /// Imports the bookings into <paramref name="account"/>: new ones are added, known ones are counted as duplicates; then the matcher runs. What may be there already is added
+    /// with a hint and waits for a person. A file of another account is refused (<see cref="RefusalAsync"/>).
+    /// </summary>
     public async Task<BankImport> ImportAsync(BankAccount account, IReadOnlyList<StatementLine> lines, string source, string? fileName, StatementInfo? info, CsvTable? table = null, CsvMapping? mapping = null, CancellationToken ct = default)
     {
-        var keys = StatementDedup.Keys(lines);
-        var known = (await db.BankTransaction.Where(t => t.BankAccountId == account.Id && keys.Contains(t.ImportKey)).Select(t => t.ImportKey).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+        if (await RefusalAsync(account, info, ct) is { } refusal)
+        {
+            var (key, arguments) = StatementProblem.Split(refusal);
+            throw new BankingException(Text.T(key, [.. arguments]));
+        }
+
+        var compared = await CompareAsync(account, lines, ct);
         var import = new BankImport { BankAccountId = account.Id, Source = source, FileName = fileName, ImportDate = clock.GetUtcNow().UtcDateTime, Total = lines.Count };
         db.BankImport.Add(import);
         await db.SaveChangesAsync(ct);
 
         var added = new List<BankTransaction>();
-        for (var i = 0; i < lines.Count; i++)
+        foreach (var c in compared)
         {
-            if (!known.Add(keys[i]))
+            if (c.IsKnown)
             {
                 import.Duplicates++;
                 continue;
             }
 
-            var l = lines[i];
+            var l = c.Line.Cut();
             var t = new BankTransaction
             {
                 BankAccountId = account.Id,
@@ -93,11 +157,13 @@ public sealed class BankingService(MbDbContext db, MatchingService matching, Con
                 ValueDate = l.ValueDate,
                 Amount = l.Amount,
                 Currency = l.Currency,
-                CounterpartyName = Cut(l.CounterpartyName, 300),
-                CounterpartyIban = Cut(l.CounterpartyIban?.Replace(" ", "", StringComparison.Ordinal), 40),
-                Purpose = Cut(l.Purpose, 2000),
+                CounterpartyName = l.CounterpartyName,
+                CounterpartyIban = l.CounterpartyIban,
+                Purpose = l.Purpose,
                 EndToEndId = Cut(l.EndToEndId, 100),
-                ImportKey = keys[i],
+                ImportKey = c.Key,
+                MaybeTwice = c.MaybeTwice,
+                BatchTotal = l.BatchTotal,
                 BankImportId = import.Id,
             };
             db.BankTransaction.Add(t);
@@ -118,7 +184,7 @@ public sealed class BankingService(MbDbContext db, MatchingService matching, Con
 
         if (table is not null && mapping is not null)
         {
-            account.CsvMapping = JsonSerializer.Serialize(new SavedMapping([.. table.Headers], mapping), Json);
+            account.CsvMapping = JsonSerializer.Serialize(new SavedMapping([.. table.Headers], mapping, SavedMapping.CurrentVersion), Json);
         }
 
         await db.SaveChangesAsync(ct);
@@ -162,9 +228,11 @@ public sealed class MatchingService(MbDbContext db, NumberService numbers, Expen
 
     public async Task<List<OpenItem>> OpenExpensesAsync(CancellationToken ct = default)
     {
+        // Only an IBAN from the receipt itself says who is paid: earlier versions took over the one of the first booking, which may be the account of a payment service.
+        static string? OwnIban(Expense e) => e.FromEInvoice || e.ImportSource == PaperSyncService.Source ? e.SupplierIban : null;
         var open = await db.Expense.AsNoTracking().Where(e => e.Status == ExpenseStatus.Open).ToListAsync(ct);
         var spent = await SpentAsync([.. open.Select(e => e.Id)], ct);
-        return [.. open.Select(e => new OpenItem(e.Id, "expense", e.SupplierInvoiceNumber, e.GrossAmount, e.Supplier, e.ExpenseDate, e.SupplierIban, PaidOfOpen(e.GrossAmount, spent.GetValueOrDefault(e.Id))))];
+        return [.. open.Select(e => new OpenItem(e.Id, "expense", e.SupplierInvoiceNumber, e.GrossAmount, e.Supplier, e.ExpenseDate, OwnIban(e), PaidOfOpen(e.GrossAmount, spent.GetValueOrDefault(e.Id))))];
     }
 
     /// <summary>Where the invoices and the expenses of these bookings stand, by booking (they come with both included; a cancelled invoice has no entry).</summary>
@@ -233,10 +301,13 @@ public sealed class MatchingService(MbDbContext db, NumberService numbers, Expen
 
     private static PaymentInfo Info(BankTransaction t) => new(t.Amount, t.BookingDate, t.CounterpartyName, t.CounterpartyIban, $"{t.Purpose} {t.EndToEndId}");
 
-    /// <summary>Assigns every open booking (or the given ones) whose best match is clear. Returns how many were assigned.</summary>
+    /// <summary>
+    /// Assigns every open booking (or the given ones) whose best match is clear. Returns how many were assigned. A booking that may be there twice waits for a person, and so does
+    /// one in another currency: the documents are in euros.
+    /// </summary>
     public async Task<int> AutoMatchAsync(IReadOnlyCollection<long>? ids = null, CancellationToken ct = default)
     {
-        var open = await db.BankTransaction.Where(t => t.State == MatchState.Open && (ids == null || ids.Contains(t.Id))).OrderBy(t => t.BookingDate).ToListAsync(ct);
+        var open = await db.BankTransaction.Where(t => t.State == MatchState.Open && !t.MaybeTwice && (t.Currency == "EUR" || t.Currency == "€") && (ids == null || ids.Contains(t.Id))).OrderBy(t => t.BookingDate).ToListAsync(ct);
         if (open.Count == 0)
         {
             return 0;
@@ -317,11 +388,6 @@ public sealed class MatchingService(MbDbContext db, NumberService numbers, Expen
             {
                 expense.Status = ExpenseStatus.Paid;
                 expense.PaidDate = others.Append(t).Max(o => o.BookingDate);
-            }
-
-            if (string.IsNullOrWhiteSpace(expense.SupplierIban) && !string.IsNullOrWhiteSpace(t.CounterpartyIban))
-            {
-                expense.SupplierIban = t.CounterpartyIban;
             }
 
             t.ExpenseId = id;

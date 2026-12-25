@@ -13,6 +13,10 @@
 
 <div class="mb-split">
     <div class="mb-cards">
+        @if (t is { MaybeTwice: true, State: MatchState.Open })
+        {
+            <div class="mat-alert mat-alert--warning">@Ui.Icon("alert")<div class="mat-alert__body"><strong>@L["Banking.Transaction.Twice"]</strong><p><a href="/Banking?account=@t.BankAccountId&amp;q=@Uri.EscapeDataString(MatBill.Domain.Billing.Amount.Edit(Math.Abs(t.Amount)))">@L["Banking.Transaction.Twice.Compare"]</a></p></div></div>
+        }
         <mb-card title="@L["Banking.Transaction"]" icon="credit-card" sub="@(incoming ? L["Banking.Direction.In"] : L["Banking.Direction.Out"])">
             <dl class="mat-kv">
                 <dt>@L["Common.Amount"]</dt><dd class="mb-money"><strong>@Fmt.Money(t.Amount)</strong></dd>
@@ -59,7 +63,7 @@
                         {
                             var off = Math.Abs(t.Amount) - c.Item.Rest;
                             <li class="mb-note">
-                                <span class="mb-score @(c.Score >= 80 && c.AmountFits ? "is-high" : c.Score >= 50 ? "is-mid" : "")">@c.Score</span>
+                                <span class="mb-score @(PaymentMatcher.IsClear(c) ? "is-high" : c.Score >= 50 ? "is-mid" : "")">@c.Score</span>
                                 <div class="mb-note__body">
                                     <span class="mb-note__title">@(c.Item.Number ?? noNumber) · @c.Item.PartyName · @Amount(c.Item)</span>
                                     <span class="mb-note__meta">@string.Join(" · ", c.Reasons.Select(r => r == MatchReason.Number ? L[r, c.Item.Number ?? ""].Value : L[r].Value))</span>

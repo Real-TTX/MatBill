@@ -30,7 +30,7 @@ Test changes by **rebuilding the container and redeploying the stack**. Wait for
   Amount: German input). Tests: `tests/MatBill.Domain.Tests`. A change needs a new `<Version>` in MatBill.Domain.csproj (`.github/workflows/domain.yml`
   publishes it and tags `MatBill.Domain/v<version>`), then `MatBillDomainVersion` in MatBill Desktop.
 - `src/MatBill.Core`: no web types (it references MatBill.Domain). `Security/`,
-  `Banking/` (StatementLine + dedup keys, SepaPurpose, CsvStatement: read/guess/map any bank CSV, CamtStatement, Mt940Statement, StatementFormats.Detect, PaymentMatcher).
+  `Banking/` (StatementLine + StatementDedup, StatementAccounts: whose file it is, DocumentNumbers: the numbers a purpose names, IbanCheck, SepaPurpose, CsvStatement: read/guess/map any bank CSV, CamtStatement, Mt940Statement, StatementFormats.Detect, PaymentMatcher).
 - `src/MatBill`: `Pages/` (Invoices, Quotes, Recurring, Expenses, Banking, Export, Customers (tabs), Products, Notifications, Admin (incl. Company and Branding), Account, Share, Offline), `Services/` (InvoiceService, QuoteService,
   RecurringService + BillingScheduler, ExpenseService, BankingService + MatchingService, EnableBanking (client, BankSyncService, BankingScheduler), ExportService, EInvoice (ZUGFeRD),
   MailService, NumberService, InvoicePdf (QuestPDF), BrandingService, NotificationService, ShareService, DemoData, Backup/), `Data/` (MbDbContext, entities incl. `Finance.cs`, migrations),
@@ -132,9 +132,13 @@ Test changes by **rebuilding the container and redeploying the stack**. Wait for
   or tag, not because a person booked another amount); a document no longer offered gets `ImportGoneDate` + `NeedsReview` (list pill *nicht mehr in MatPaper*),
   cleared when it comes back; an expense deleted here is never re-created (the lookup ignores the soft-delete filter); a run that cannot read the whole list
   changes nothing. `PaperSyncTests` (a fake MatPaper), `PaperTrialTests` (a real one: `MATBILL_PAPER_URL`, `MATBILL_PAPER_KEY`, `MATBILL_PAPER_TAGS`, `MATBILL_PAPER_TYPE`).
-- **Banking:** a transaction's `Amount` is signed (credit > 0). `ImportKey` (`ref:` bank reference, else `fp:` sha256 fingerprint + occurrence) is unique per account, so a
-  statement imported twice adds nothing. `PaymentMatcher` scores candidates (number in purpose 60, exact amount 40, unique amount 20, skonto ≤ 3 % 15, name/IBAN 25,
-  paid before the document −30); `Auto` assigns at ≥ 80 with a lead of 20 and **only when the amount settles the item** (`PaymentMatcher.Settles`: all that is still open, or
+- **Banking:** a transaction's `Amount` is signed (credit > 0). `ImportKey` (`fp:` sha256 fingerprint + occurrence, with `ref:` and the hash of the bank reference before it) is unique
+  per account. **The reference alone is never a key**: banks write the same one, or NOTPROVIDED, at many bookings. Versions up to December 2026 stored `ref:<reference>` and lost the
+  others; `StatementDedup.Compare` knows those rows by their content (`StatementLine.Earlier` = how they read a line) and says of every line: known, new, or new and `MaybeTwice`
+  (the same money may be there from another export). `MaybeTwice` is never assigned by itself, nor is a booking that is not in euros. A file of another account, or of several
+  when the account has no IBAN, is refused (`BankingService.RefusalAsync`); a row that cannot be read is named with its line (`StatementProblem`), never dropped or guessed.
+  When in doubt the import suggests and does not book. `BankImportTests` (Core and Integration). `PaymentMatcher` scores candidates (number in purpose 60, exact amount 40, unique amount 20, skonto ≤ 3 % 15, name/IBAN 25,
+  paid before the document −30, which needs its number to be automatic; a purpose that names another number is only a suggestion); `Auto` assigns at ≥ 80 with a lead of 20 and **only when the amount settles the item** (`PaymentMatcher.Settles`: all that is still open, or
   that less a discount of up to 3 %); with any other amount it stays a suggestion that says the difference. The bookings of an invoice/expense add up
   (`MatchingService.AssignAsync` returns the `Settlement`): paid when they settle it, on the day of the last one, open until then (a part payment has no status of its own);
   unassigning reopens it unless the others pay all of it. An item that is open although its bookings pay all of it was reopened by a person (a returned payment): they no longer

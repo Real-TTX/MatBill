@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using MatBill.Core.Banking;
 using MatBill.Data;
 using MatBill.Data.Entities;
@@ -190,10 +192,13 @@ public sealed class BankImportTests : IClassFixture<AppFixture>
     {
         await _app.EnsureAdminAsync();
         var account = await AccountAsync();
-        var (customer, invoice, _) = await _app.CreateInvoiceWithPdfAsync("Verwechselt", 1000m);
-        var import = await ImportAsync(account, $"Buchungstag;Betrag;Name;Verwendungszweck\n{Date()};1190,00;{customer.Name};Rechnung {invoice.Number![..^1]}{(invoice.Number[^1] == '9' ? '8' : '9')}\n");
+        var (customer, invoice, _) = await _app.CreateInvoiceWithPdfAsync("Verwechselt", 1313m);
+        var import = await ImportAsync(account, $"Buchungstag;Betrag;Name;Verwendungszweck\n{Date()};1562,47;{customer.Name};Rechnung {invoice.Number![..^1]}{(invoice.Number[^1] == '9' ? '8' : '9')}\n");
         Assert.Equal((1, 0), (import.Added, import.Matched));
         Assert.Equal(InvoiceStatus.Open, await StatusAsync(invoice.Id));
+
+        // without the other number it is the only invoice over this amount
+        Assert.Equal(1, (await ImportAsync(account, $"Buchungstag;Betrag;Name;Verwendungszweck\n{Date()};1562,47;{customer.Name};Danke\n")).Matched);
     }
 
     [DatabaseFact]
@@ -226,6 +231,63 @@ public sealed class BankImportTests : IClassFixture<AppFixture>
         // an account an earlier version has learned does not count either
         await _app.WithScopeAsync(sp => sp.GetRequiredService<MbDbContext>().Expense.Where(e => e.Id == expense).ExecuteUpdateAsync(s => s.SetProperty(e => e.SupplierIban, Other)));
         Assert.Equal(0, await _app.WithScopeAsync(sp => sp.GetRequiredService<MatchingService>().AutoMatchAsync([first])));
+    }
+
+    // ------------------------------------------------------------------------------------------------ the page
+
+    [DatabaseFact]
+    public async Task The_page_says_what_is_new_before_anything_is_imported()
+    {
+        await _app.EnsureAdminAsync();
+        using var client = _app.NewClient();
+        await AppFixture.LoginAsync(client, "admin@example.com", "Start12345");
+        var account = await AccountAsync(Own);
+        await StoreAsBeforeAsync(account,
+            new(Day, null, 50m, "EUR", "Anna", null, "Kurs", "NOTPROVIDED"),
+            new(Day, null, 80m, "EUR", "Carla", null, "Kurs Oktober"));
+
+        async Task<HttpResponseMessage> PostAsync(string handler, Dictionary<string, string> fields, string? file = null)
+        {
+            var form = new MultipartFormDataContent { { new StringContent(await AppFixture.TokenAsync(client, "/Banking/Import")), "__RequestVerificationToken" }, { new StringContent(account.ToString(CultureInfo.InvariantCulture)), "account" } };
+            foreach (var (name, value) in fields) { form.Add(new StringContent(value), name); }
+            if (file is not null) { form.Add(new ByteArrayContent(Encoding.UTF8.GetBytes(file)), "Statement", "umsaetze.csv"); }
+            return await client.PostAsync($"/Banking/Import?handler={handler}", form);
+        }
+
+        var csv = $"Buchungstag;Betrag;Name;Verwendungszweck;Kundenreferenz;Status\n{Date()};50,00;Anna;Kurs;NOTPROVIDED;Gebucht\n{Date()};60,00;Bernd;Kurs;NOTPROVIDED;Gebucht\n"
+            + $"{Date()};80,00;Carla;Kurs;;Gebucht\n{Date()};90,00;Doris;Kurs;;Vorgemerkt\n30.02.2026;10,00;Emil;Kurs;;Gebucht\n";
+        var preview = await AppFixture.TextAsync(await PostAsync("Preview", [], csv));
+        Assert.Contains("2 neu · 1 schon da", preview);
+        Assert.Contains("1 der neuen vielleicht doppelt", preview);
+        Assert.Contains("Zeile 6: ", preview);
+        Assert.DoesNotContain("Doris", preview);
+        Assert.Equal(2, (await BookingsAsync(account)).Count);
+
+        // the form sends the columns back, the one with the status too: what is pending stays out
+        var fields = Regex.Matches(preview, "<select[^>]*name=\"(Mapping\\.[A-Za-z]+)\"[^>]*>(.*?)</select>", RegexOptions.Singleline)
+            .ToDictionary(m => m.Groups[1].Value, m => Regex.Match(m.Groups[2].Value, "value=\"([0-9]+)\" selected").Groups[1].Value);
+        Assert.Equal("5", fields["Mapping.Status"]);
+        Assert.Contains("Mapping.Payee", fields.Keys);
+        fields["Token"] = Regex.Match(preview, "name=\"Token\" value=\"([0-9a-f]{32})\"").Groups[1].Value;
+        var done = await PostAsync("Import", fields);
+        Assert.Equal(HttpStatusCode.Redirect, done.StatusCode);
+        Assert.Contains("status=twice", done.Headers.Location!.ToString());
+
+        var bookings = await BookingsAsync(account);
+        Assert.Equal(["Anna", "Bernd", "Carla", "Carla"], bookings.Select(b => b.CounterpartyName).Order(StringComparer.Ordinal));
+        var twice = Assert.Single(bookings, b => b.MaybeTwice);
+        var list = await AppFixture.TextAsync(client, $"/Banking?account={account}&status=twice");
+        Assert.Contains("Carla", list);
+        Assert.DoesNotContain("Bernd", list);
+        Assert.Contains("Dieser Umsatz ist vielleicht doppelt", await AppFixture.TextAsync(client, $"/Banking/Transaction?id={twice.Id}"));
+
+        // a file of another account cannot be imported at all
+        var other = await AppFixture.TextAsync(await PostAsync("Preview", [], $":20:A\n:25:{Other}\n:61:{Day:yyMMdd}{Day:MMdd}C1,00NTRF\n:62F:C{Day:yyMMdd}EUR1,00\n-\n"));
+        Assert.Contains("Diese Datei passt nicht zum Konto", other);
+        Assert.Contains(Other, other);
+        var token = Regex.Match(other, "name=\"Token\" value=\"([0-9a-f]{32})\"").Groups[1].Value;
+        Assert.Contains("Diese Datei passt nicht zum Konto", await AppFixture.TextAsync(await PostAsync("Import", new() { ["Token"] = token })));
+        Assert.Equal(4, (await BookingsAsync(account)).Count);
     }
 
     // ------------------------------------------------------------------------------------------------ helpers
