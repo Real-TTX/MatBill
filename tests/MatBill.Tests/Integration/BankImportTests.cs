@@ -156,8 +156,8 @@ public sealed class BankImportTests : IClassFixture<AppFixture>
     {
         await _app.EnsureAdminAsync();
         var account = await AccountAsync();
-        var (customer, first, _) = await _app.CreateInvoiceWithPdfAsync("Zweimal", 1000m);
-        Assert.Equal(1, (await ImportAsync(account, $"Buchungstag;Betrag;Name;Verwendungszweck\n{Date()};1190,00;{customer.Name};Danke\n")).Matched);
+        var (customer, first, _) = await _app.CreateInvoiceWithPdfAsync("Zweimal", 1211m);
+        Assert.Equal(1, (await ImportAsync(account, $"Buchungstag;Betrag;Name;Verwendungszweck\n{Date()};1441,09;{customer.Name};Danke\n")).Matched);
         Assert.Equal(InvoiceStatus.Paid, await StatusAsync(first.Id));
 
         // another invoice of the same customer over the same amount is open now, and the bank writes the booking differently
@@ -166,14 +166,14 @@ public sealed class BankImportTests : IClassFixture<AppFixture>
             var db = sp.GetRequiredService<MbDbContext>();
             var invoices = sp.GetRequiredService<InvoiceService>();
             var invoice = invoices.NewDraft(await db.Customer.FirstAsync(c => c.Id == customer.Id));
-            invoice.Lines.Add(new InvoiceLine { Position = 1, Name = "Noch einmal", Quantity = 1, UnitPrice = 1000m, TaxRate = 19 });
+            invoice.Lines.Add(new InvoiceLine { Position = 1, Name = "Noch einmal", Quantity = 1, UnitPrice = 1211m, TaxRate = 19 });
             InvoiceService.Recalculate(invoice);
             db.Invoice.Add(invoice);
             await db.SaveChangesAsync();
             await invoices.IssueAsync(invoice);
             return invoice.Id;
         });
-        var swift = $":20:A\n:25:X\n:61:{Day:yyMMdd}{Day:MMdd}C{Money(1190m)}NTRFNONREF\n:86:166?20SVWZ+Danke?32{customer.Name}\n-\n";
+        var swift = $":20:A\n:25:X\n:61:{Day:yyMMdd}{Day:MMdd}C{Money(1441.09m)}NTRFNONREF\n:86:166?20SVWZ+Danke?32{customer.Name}\n-\n";
         var other = await ImportAsync(account, swift.Replace("SVWZ+Danke", "SVWZ+Vielen Dank", StringComparison.Ordinal));
         Assert.Equal((1, 0), (other.Added, other.Matched));
         Assert.Equal(InvoiceStatus.Open, await StatusAsync(second));
@@ -197,8 +197,8 @@ public sealed class BankImportTests : IClassFixture<AppFixture>
         Assert.Equal((1, 0), (import.Added, import.Matched));
         Assert.Equal(InvoiceStatus.Open, await StatusAsync(invoice.Id));
 
-        // without the other number it is the only invoice over this amount
-        Assert.Equal(1, (await ImportAsync(account, $"Buchungstag;Betrag;Name;Verwendungszweck\n{Date()};1562,47;{customer.Name};Danke\n")).Matched);
+        // without the other number it is clear (in another account: here it would be taken for the same money)
+        Assert.Equal(1, (await ImportAsync(await AccountAsync(), $"Buchungstag;Betrag;Name;Verwendungszweck\n{Date()};1562,47;{customer.Name};Danke\n")).Matched);
     }
 
     [DatabaseFact]
