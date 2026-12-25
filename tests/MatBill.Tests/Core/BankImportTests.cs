@@ -56,7 +56,7 @@ public sealed class BankImportTests
 
     private static readonly StatementLine Anna = new(new DateOnly(2026, 10, 1), null, 50m, "EUR", "Anna", null, "Kurs", "4711");
 
-    private static StoredBooking Stored(StatementLine l, string key) => new(key, l.BookingDate, l.Amount, l.CounterpartyName, l.CounterpartyIban, l.Purpose, l.BatchTotal);
+    private static StoredBooking Stored(StatementLine l, string key) => new(key, l.BookingDate, l.Amount, l.CounterpartyName, l.CounterpartyIban, l.Purpose, l.BatchTotal, l.EndToEndId);
 
     private static ComparedLine Compared(StatementLine line, params StoredBooking[] stored) => Assert.Single(StatementDedup.Compare([line], stored));
 
@@ -124,6 +124,46 @@ public sealed class BankImportTests
         Assert.False(compared.IsKnown);
         Assert.True(compared.MaybeTwice);
     }
+
+    private static List<StatementLine> Swift(params string[] infos)
+        => Read(":20:A\n:25:X\n" + string.Concat(infos.Select(i => $":61:2610151015C238,00NTRFNONREF\n:86:{i}\n")) + ":62F:C261015EUR238,00\n").Lines;
+
+    [Theory]
+    [InlineData("166?00GUTSCHR. UEBERWEISUNG?20EREF+NOTPROVIDED?21SVWZ+Rechnung RE-2026-0004 Danke?32Studio Nord GmbH", "Rechnung RE-2026-0004 Danke", null)]
+    [InlineData("166?00GUTSCHRIFT?20EREF+ABC?21KREF+NONREF?22SVWZ+Rechnung RE-2026-?230004?32Studio Nord GmbH", "Rechnung RE-2026-0004", "ABC")]
+    [InlineData("166?20EREF+TK-554210?21MREF+M-ABC?22CRED+DE00ZZZ?23SVWZ+Zwei?24teilig?60er Text", "Zweiteiliger Text", "TK-554210")]
+    [InlineData("EREF+NOTPROVIDED\nSVWZ+Rechnung RE-2026-\n0004", "Rechnung RE-2026-0004", null)]
+    public void The_purpose_of_MT940_stays_whatever_stands_before_it(string field, string purpose, string? endToEnd)
+    {
+        var line = Assert.Single(Swift(field));
+        Assert.Equal((purpose, endToEnd), (line.Purpose, line.EndToEndId));
+    }
+
+    [Fact]
+    public void What_was_stored_of_MT940_without_its_purpose_is_known()
+    {
+        static string Payment(string before, string number) => $"166?20{before}?21SVWZ+Rechnung {number}?32Studio Nord GmbH";
+        static StoredBooking[] Before(IEnumerable<StatementLine> lines) => [.. lines.Select((l, i) => Stored(l.Earlier[0][0], $"fp:{l.Earlier[0][0].Fingerprint()}:{i + 1}"))];
+        static bool[] Known(List<StatementLine> file, StoredBooking[] stored) => [.. StatementDedup.Compare(file, stored).Select(c => c.IsKnown)];
+
+        // the end-to-end id swallowed the purpose: it still says which payment was stored
+        var both = Swift(Payment("EREF+NOTPROVIDED", "RE-2026-0004"), Payment("EREF+NOTPROVIDED", "RE-2026-0005"));
+        Assert.Equal((null, "NOTPROVIDEDSVWZ+Rechnung RE-2026-0004"), (both[0].Earlier[0][0].Purpose, both[0].Earlier[0][0].EndToEndId));
+        Assert.NotEqual(both[0].Fingerprint(), both[1].Fingerprint());
+        Assert.Equal([true, true], Known(both, Before(both)));
+        Assert.Equal([true, false], Known(both, Before(both[..1])));
+        Assert.Equal([false, true], Known(both, Before(both[1..])));
+        Assert.Equal([false], Known(both[1..], Before(both[..1])));
+
+        // nothing says which one was stored: one is known, the other waits for a person
+        both = Swift(Payment("MREF+ABC", "RE-2026-0004"), Payment("MREF+ABC", "RE-2026-0005"));
+        Assert.Equal([true, true], Known(both, Before(both)));
+        Assert.Equal([(true, false), (false, true)], StatementDedup.Compare(both, Before(both[..1])).Select(c => (c.IsKnown, c.MaybeTwice)));
+    }
+
+    [Fact]
+    public void A_purpose_of_MT940_that_was_read_right_before_has_no_other_reading()
+        => Assert.Empty(Assert.Single(Swift("166?20EREF+TK-554210?21SVWZ+Rechnung 4?22711?32Studio Nord GmbH")).Earlier);
 
     // ------------------------------------------------------------------------------------------------ 2. and 3. the other side
 

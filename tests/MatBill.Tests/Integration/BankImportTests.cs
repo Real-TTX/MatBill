@@ -122,6 +122,23 @@ public sealed class BankImportTests : IClassFixture<AppFixture>
     }
 
     [DatabaseFact]
+    public async Task Bookings_that_were_stored_without_their_purpose_are_known()
+    {
+        await _app.EnsureAdminAsync();
+        var account = await AccountAsync();
+        await StoreAsBeforeAsync(account,
+            new StatementLine(Day, Day, 238m, "EUR", "Studio Nord GmbH", null, null, null, "NOTPROVIDEDSVWZ+Rechnung RE-2026-0004"),
+            new StatementLine(Day, Day, 119m, "EUR", "Studio Nord GmbH", null, null, "B1", "NOTPROVIDEDSVWZ+Rechnung RE-2026-0005"));
+        string Payment(string amount, string number, string reference = "") => $":61:{Day:yyMMdd}{Day:MMdd}C{amount}NTRFNONREF{reference}\n:86:166?20EREF+NOTPROVIDED?21SVWZ+Rechnung {number}?32Studio Nord GmbH\n";
+        var file = ":20:A\n:25:X\n" + Payment("238,00", "RE-2026-0004") + Payment("119,00", "RE-2026-0005", "//B1") + Payment("238,00", "RE-2026-0006") + "-\n";
+        var import = await ImportAsync(account, file);
+        Assert.Equal((1, 2), (import.Added, import.Duplicates));
+        Assert.Equal("Rechnung RE-2026-0006", (await BookingsAsync(account))[^1].Purpose);
+        import = await ImportAsync(account, file);
+        Assert.Equal((0, 3), (import.Added, import.Duplicates));
+    }
+
+    [DatabaseFact]
     public async Task A_batch_that_was_split_wrongly_is_known_as_a_whole()
     {
         await _app.EnsureAdminAsync();

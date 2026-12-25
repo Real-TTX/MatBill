@@ -26,6 +26,8 @@ public sealed record StatementLine(
 
     public const int PurposeLength = 2000;
 
+    public const int EndToEndLength = 100;
+
     /// <summary>The bank gave <see cref="Reference"/> to this booking (CAMT, MT940, online); a column of a CSV may say the same at many bookings.</summary>
     public bool ReferenceIsOwn { get; init; }
 
@@ -36,7 +38,7 @@ public sealed record StatementLine(
     public decimal? BatchTotal { get; init; }
 
     /// <summary>
-    /// How earlier versions of MatBill read this booking when they read it differently (the own company as the counterparty, a batch in wrong parts): each entry is one way,
+    /// How earlier versions of MatBill read this booking when they read it differently (the own company as the counterparty, a batch in wrong parts, an MT940 without its purpose): each entry is one way,
     /// with the bookings they made of it. What they stored is still known by it (<see cref="StatementDedup.Compare"/>).
     /// </summary>
     public IReadOnlyList<IReadOnlyList<StatementLine>> Earlier { get; init; } = [];
@@ -55,6 +57,7 @@ public sealed record StatementLine(
         CounterpartyName = Cut(CounterpartyName, NameLength),
         CounterpartyIban = Cut(CounterpartyIban?.Replace(" ", "", StringComparison.Ordinal), IbanLength),
         Purpose = Cut(Purpose, PurposeLength),
+        EndToEndId = Cut(EndToEndId, EndToEndLength),
     };
 
     private static string? Cut(string? text, int max) => text is { Length: var length } && length > max ? text[..max] : text;
@@ -63,7 +66,7 @@ public sealed record StatementLine(
 }
 
 /// <summary>A booking that is stored already, as far as a new file is compared with it.</summary>
-public sealed record StoredBooking(string ImportKey, DateOnly BookingDate, decimal Amount, string? CounterpartyName, string? CounterpartyIban, string? Purpose, decimal? BatchTotal = null)
+public sealed record StoredBooking(string ImportKey, DateOnly BookingDate, decimal Amount, string? CounterpartyName, string? CounterpartyIban, string? Purpose, decimal? BatchTotal = null, string? EndToEndId = null)
 {
     /// <summary>The same for a line of a file and for what was stored of it.</summary>
     internal string Fingerprint() => new StatementLine(BookingDate, null, Amount, "", CounterpartyName, CounterpartyIban, Purpose).Fingerprint();
@@ -120,23 +123,36 @@ public static partial class StatementDedup
             same.Add(booking);
         }
 
-        // Takes a stored booking for each of the ids, or none at all.
-        bool Take(IReadOnlyList<string> ids)
+        // Takes a stored booking for each of the ids, or none at all. Two end-to-end ids that differ are two bookings, whatever else is the same.
+        var unsure = new HashSet<string>(StringComparer.Ordinal);
+        bool Take(IReadOnlyList<(string Id, string? EndToEnd)> wanted, bool asEarlier)
         {
-            if (ids.Count == 0 || ids.GroupBy(i => i, StringComparer.Ordinal).Any(g => !free.TryGetValue(g.Key, out var same) || same.Count < g.Count()))
+            var taken = new List<(string Id, StoredBooking Booking)>();
+            foreach (var (id, endToEnd) in wanted)
             {
-                return false;
+                var fitting = free.GetValueOrDefault(id)?.Where(b => !asEarlier || endToEnd is null || b.EndToEndId is null || b.EndToEndId == endToEnd).ToList() ?? [];
+                if (fitting.Count == 0)
+                {
+                    foreach (var (back, booking) in taken) { free[back].Add(booking); }
+                    return false;
+                }
+
+                var found = fitting.Find(b => b.EndToEndId == endToEnd) ?? fitting[0];
+                free[id].Remove(found);
+                taken.Add((id, found));
             }
 
-            foreach (var id in ids) { free[id].RemoveAt(0); }
-            return true;
+            // without an end-to-end id nobody can say which of two bookings that were read the same was stored
+            if (asEarlier) { unsure.UnionWith(taken.Where(t => t.Booking.EndToEndId is null).Select(t => t.Id)); }
+            return taken.Count > 0;
         }
 
         // The exact ones first, so that no other line takes their booking.
-        var known = lines.Select(l => Take([Id(l)])).ToArray();
+        var known = lines.Select(l => Take([(Id(l), l.Cut().EndToEndId)], asEarlier: false)).ToArray();
         for (var i = 0; i < lines.Count; i++)
         {
-            known[i] = known[i] || Take([EarlierId(lines[i])]) || lines[i].Earlier.Any(way => Take([.. way.Select(EarlierId)]));
+            known[i] = known[i] || Take([(EarlierId(lines[i]), lines[i].Cut().EndToEndId)], asEarlier: false)
+                || lines[i].Earlier.Any(way => Take([.. way.Select(l => (EarlierId(l), l.Cut().EndToEndId))], asEarlier: true));
         }
 
         // The bank's own id on the same day over the same amount is the same booking, although the bank writes its texts differently today.
@@ -156,6 +172,7 @@ public static partial class StatementDedup
         bool MaybeTwice(StatementLine l) => days.Contains((l.BookingDate, l.Amount)) || batches.Contains((l.BookingDate, l.Amount))
             || (l.BatchTotal is { } total && days.Contains((l.BookingDate, total)))
             || left.Any(b => b.Amount == l.Amount && Math.Abs(b.BookingDate.DayNumber - l.BookingDate.DayNumber) <= DaysAround && HasReference(b, l))
+            || l.Earlier.Any(way => way.Any(e => unsure.Contains(EarlierId(e))))
             || others.Contains(l.Cut().Fingerprint()) || l.Earlier.Any(way => way.All(e => others.Contains(e.Cut().Fingerprint())));
 
         var keys = stored.Select(b => b.ImportKey).ToHashSet(StringComparer.Ordinal);
@@ -196,9 +213,20 @@ public static partial class StatementDedup
 /// <summary>The purpose of a SEPA transfer as banks write it: tags such as "EREF+", "SVWZ+", "MREF+" are taken apart.</summary>
 public static partial class SepaPurpose
 {
-    // No word boundary before a tag: the subfields of MT940 are joined without a separator ("...210SVWZ+"). Upper case only, as banks write the tags.
-    [GeneratedRegex(@"(?<![A-Za-z])(EREF|KREF|MREF|CRED|DEBT|SVWZ|ABWA|ABWE|IBAN|BIC|COAM|OAMT)\+")]
+    private const string Tags = @"(EREF|KREF|MREF|CRED|DEBT|SVWZ|ABWA|ABWE|IBAN|BIC|COAM|OAMT)\+";
+
+    // Not within a word of letters. Upper case only, as banks write the tags.
+    [GeneratedRegex("(?<![A-Za-z])" + Tags)]
     private static partial Regex TagRegex();
+
+    [GeneratedRegex("^" + Tags)]
+    private static partial Regex FirstTagRegex();
+
+    /// <summary>
+    /// The pieces of a purpose (subfields or lines of MT940) as one text. A piece that begins with a tag stands apart from what is before it ("EREF+NOTPROVIDED", "SVWZ+..."); all
+    /// others follow without a space, because banks cut words and numbers in two.
+    /// </summary>
+    public static string Join(IEnumerable<string> pieces) => string.Concat(pieces.Select(p => FirstTagRegex().IsMatch(p) ? " " + p : p)).TrimStart();
 
     /// <summary>The text of the purpose ("SVWZ+") without the other tags; the whole text when it has no tags.</summary>
     public static string Clean(string? text)

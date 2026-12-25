@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
@@ -241,8 +240,13 @@ public static partial class Mt940Statement
                 return;
             }
 
-            var (name, iban, purpose, endToEnd) = Info86(info);
-            current.Lines.Add(new StatementLine(p.Date, p.Value, p.Amount, "EUR", name, iban, purpose, p.Ref, endToEnd) { ReferenceIsOwn = true });
+            StatementLine Booked((string? Name, string? Iban, string? Purpose, string? EndToEnd) read)
+                => new(p.Date, p.Value, p.Amount, "EUR", read.Name, read.Iban, read.Purpose, p.Ref, read.EndToEnd) { ReferenceIsOwn = true };
+
+            // earlier versions joined the pieces without a space: behind a letter ("NOTPROVIDED") the next tag was not seen, and the purpose was lost
+            var booked = Booked(Info86(info));
+            var before = Booked(Info86(info, string.Concat));
+            current.Lines.Add(before.Purpose == booked.Purpose ? booked : booked with { Earlier = [[before]] });
             pending = null;
         }
 
@@ -355,7 +359,9 @@ public static partial class Mt940Statement
     }
 
     /// <summary>The field :86:: structured (German "?20" subfields) or plain text.</summary>
-    public static (string? Name, string? Iban, string? Purpose, string? EndToEnd) Info86(string? text)
+    public static (string? Name, string? Iban, string? Purpose, string? EndToEnd) Info86(string? text) => Info86(text, SepaPurpose.Join);
+
+    private static (string? Name, string? Iban, string? Purpose, string? EndToEnd) Info86(string? text, Func<IEnumerable<string>, string> join)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -366,24 +372,25 @@ public static partial class Mt940Statement
         var separator = flat.Length > 3 && !char.IsLetterOrDigit(flat[3]) && flat[3] != ' ' ? flat[3] : '?';
         if (!flat.Contains(separator + "20", StringComparison.Ordinal) && !flat.Contains(separator + "32", StringComparison.Ordinal))
         {
-            return (null, null, SepaPurpose.Clean(flat), SepaPurpose.EndToEnd(flat));
+            var plain = join(text.Split('\n'));
+            return (null, null, SepaPurpose.Clean(plain) is { Length: > 0 } whole ? whole : null, SepaPurpose.EndToEnd(plain));
         }
 
-        var fields = new Dictionary<int, StringBuilder>();
+        var fields = new Dictionary<int, List<string>>();
         foreach (var part in flat.Split(separator).Skip(1))
         {
             if (part.Length >= 2 && int.TryParse(part[..2], out var code))
             {
-                if (!fields.TryGetValue(code, out var sb)) { fields[code] = sb = new StringBuilder(); }
-                sb.Append(part[2..]);
+                if (!fields.TryGetValue(code, out var pieces)) { fields[code] = pieces = []; }
+                pieces.Add(part[2..]);
             }
         }
 
-        string Join(IEnumerable<int> codes) => string.Concat(codes.Where(fields.ContainsKey).Select(c => fields[c].ToString()));
-        var raw = Join(Enumerable.Range(20, 10).Concat(Enumerable.Range(60, 4)));
+        IEnumerable<string> Pieces(IEnumerable<int> codes) => codes.Where(fields.ContainsKey).SelectMany(c => fields[c]);
+        var raw = join(Pieces(Enumerable.Range(20, 10).Concat(Enumerable.Range(60, 4))));
         var purpose = SepaPurpose.Clean(raw);
-        var name = Join([32, 33]).Trim();
-        var iban = fields.TryGetValue(31, out var ib) ? ib.ToString().Trim() : null;
+        var name = string.Concat(Pieces([32, 33])).Trim();
+        var iban = fields.TryGetValue(31, out var ib) ? string.Concat(ib).Trim() : null;
         return (name.Length == 0 ? null : name, string.IsNullOrWhiteSpace(iban) ? null : iban, purpose.Length == 0 ? null : purpose, SepaPurpose.EndToEnd(raw));
     }
 

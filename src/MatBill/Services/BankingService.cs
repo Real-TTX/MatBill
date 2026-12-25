@@ -119,7 +119,7 @@ public sealed class BankingService(MbDbContext db, MatchingService matching, Con
         var to = lines.Max(l => l.BookingDate).AddDays(StatementDedup.DaysAround);
         // the bookings of a removed account still pay invoices
         var stored = await db.BankTransaction.IgnoreQueryFilters().AsNoTracking().Where(t => t.BookingDate >= from && t.BookingDate <= to).OrderBy(t => t.Id)
-            .Select(t => new { t.BankAccountId, Booking = new StoredBooking(t.ImportKey, t.BookingDate, t.Amount, t.CounterpartyName, t.CounterpartyIban, t.Purpose, t.BatchTotal) }).ToListAsync(ct);
+            .Select(t => new { t.BankAccountId, Booking = new StoredBooking(t.ImportKey, t.BookingDate, t.Amount, t.CounterpartyName, t.CounterpartyIban, t.Purpose, t.BatchTotal, t.EndToEndId) }).ToListAsync(ct);
         return StatementDedup.Compare(lines, [.. stored.Where(t => t.BankAccountId == account.Id).Select(t => t.Booking)], [.. stored.Where(t => t.BankAccountId != account.Id).Select(t => t.Booking)]);
     }
 
@@ -160,7 +160,7 @@ public sealed class BankingService(MbDbContext db, MatchingService matching, Con
                 CounterpartyName = l.CounterpartyName,
                 CounterpartyIban = l.CounterpartyIban,
                 Purpose = l.Purpose,
-                EndToEndId = Cut(l.EndToEndId, 100),
+                EndToEndId = l.EndToEndId,
                 ImportKey = c.Key,
                 MaybeTwice = c.MaybeTwice,
                 BatchTotal = l.BatchTotal,
@@ -203,7 +203,6 @@ public sealed class BankingService(MbDbContext db, MatchingService matching, Con
     public async Task<decimal> SumAsync(long accountId, CancellationToken ct = default)
         => await db.BankTransaction.Where(t => t.BankAccountId == accountId).SumAsync(t => t.Amount, ct);
 
-    private static string? Cut(string? text, int max) => text is null ? null : text.Length > max ? text[..max] : text;
 }
 
 /// <summary>Where an invoice or an expense stands: its amount, what its bookings paid of it, and whether it is marked as paid.</summary>
